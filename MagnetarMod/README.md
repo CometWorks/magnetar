@@ -45,6 +45,8 @@ An empty route table leaves the blocks placeable and unlinked. Duplicate departu
 
 The server observes connected players stepping onto pads and runs the countdown for 600 simulation ticks. It checks the same living, controlled character on the source throughout boarding and checks route access at boarding and departure. At zero, a remote traveler’s client receives a one-use ticket on secure channel `48732` and returns it only while the engineer is still on that pad. The ticket expires after five simulation seconds. The server accepts it only from the boarding player for the current visit, rechecks access and destination clearance, then moves the character within that world. A departed client cannot initiate travel while the transport waits to detect its disconnect. A local host goes through the same departure checks directly.
 
+On boarding and immediately before departure, the server sends local message `0x4D47545000000002L` with a boxed `MyTuple<ulong, Action>`. The first item is the player's Steam ID. A plugin can invoke the action synchronously to deny this trip. The pad stops the trip and tells the player to authorize server access. To check for this hook, send an `Action` to `0x4D47545000000003L`; the loaded teleporter script calls it before the probe returns.
+
 A trusted server plugin or world script can subscribe with `MyAPIGateway.Utilities.RegisterMessageHandler(0x4D47545000000001L, handler)` after ModAPI initialization. Unregister the same delegate at world unload. The payload is a boxed `VRage.MyTuple<ulong, long, long, long>`.
 
 | Member | Value |

@@ -21,6 +21,8 @@ namespace MagnetarMod
         private const int BoardingSeconds = 10;
         private const ushort DepartureChannel = 48732;
         public const long CompletedMessage = 0x4D47545000000001;
+        public const long DeparturePolicyMessage = 0x4D47545000000002;
+        public const long DeparturePolicyProbe = 0x4D47545000000003;
         // Metres along the block's local Up, relative to the large-grid cell centre.
         private const double Deck = -0.946;
         private readonly Dictionary<long, Route> routes = new Dictionary<long, Route>();
@@ -67,6 +69,7 @@ namespace MagnetarMod
             MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(DepartureChannel, ReceiveDeparture);
             if (!MyAPIGateway.Multiplayer.IsServer)
                 return;
+            MyAPIGateway.Utilities.RegisterMessageHandler(DeparturePolicyProbe, AnswerPolicyProbe);
             try
             {
                 var files = MyAPIGateway.Utilities;
@@ -100,7 +103,16 @@ namespace MagnetarMod
                 return;
             MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(DepartureChannel, ReceiveDeparture);
             if (MyAPIGateway.Multiplayer.IsServer)
+            {
                 MyVisualScriptLogicProvider.PlayerDisconnected -= Disconnected;
+                MyAPIGateway.Utilities.UnregisterMessageHandler(DeparturePolicyProbe, AnswerPolicyProbe);
+            }
+        }
+
+        private static void AnswerPolicyProbe(object message)
+        {
+            var acknowledge = message as Action;
+            acknowledge?.Invoke();
         }
 
         private void Disconnected(long identity)
@@ -179,7 +191,7 @@ namespace MagnetarMod
             if (!scan || !Grounded(player.Character))
                 return;
             visit.Pad = FindPad(feet);
-            if (visit.Pad == null || Destination(player, visit.Pad) == null)
+            if (visit.Pad == null || !MayDepart(player) || Destination(player, visit.Pad) == null)
                 return;
             visit.DepartureFrame = frame + BoardingSeconds * TicksPerSecond;
             Countdown(player, visit);
@@ -252,9 +264,21 @@ namespace MagnetarMod
         {
             visit.Ticket = 0;
             visit.DepartureFrame = 0;
+            if (!MayDepart(player))
+                return;
             var destination = Destination(player, visit.Pad);
             if (destination != null)
                 Transfer(player, visit, destination);
+        }
+
+        private static bool MayDepart(IMyPlayer player)
+        {
+            bool denied = false;
+            MyAPIGateway.Utilities.SendModMessage(DeparturePolicyMessage,
+                new MyTuple<ulong, Action>(player.SteamUserId, () => denied = true));
+            if (denied)
+                Tell(player, "Authorize server access before using the teleporter.");
+            return !denied;
         }
 
         private static bool Grounded(IMyCharacter character)
