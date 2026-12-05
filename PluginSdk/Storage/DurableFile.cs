@@ -98,6 +98,12 @@ namespace PluginSdk.Storage
                 write(output);
                 output.Flush(true);
             }
+            MoveInto(temporary, path, directorySyncRequired);
+        }
+
+        /// <summary>Renames a finished, flushed temporary file over <paramref name="path"/> in one step.</summary>
+        public static void MoveInto(string temporary, string path, bool directorySyncRequired)
+        {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH. File.Replace

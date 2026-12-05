@@ -5,3 +5,90 @@ static PluginSdk.Commands.ServerCommands.SetAliases(System.Collections.Generic.I
 PluginSdk.Clustering.IPluginClusterOfflineProvider
 PluginSdk.Clustering.IPluginClusterOfflineProvider.RegisterOfflineBlocker(string plugin, System.Func<long, string> blocker) -> System.IDisposable
 PluginSdk.Clustering.PluginClusterClient.RegisterOfflineBlocker(System.Func<long, string> blocker) -> System.IDisposable
+const PluginSdk.Storage.PluginStorage.StorageServiceVariable = "CLUSTER_STORAGE" -> string
+const PluginSdk.Storage.SharedStore.MaxKeyBytes = 512 -> int
+const PluginSdk.Storage.SharedStore.MaxRecordBytes = 1048576 -> int
+PluginSdk.Storage.ISharedStoreProvider
+PluginSdk.Storage.ISharedStoreProvider.BatchAsync(System.Collections.Generic.IReadOnlyList<PluginSdk.Storage.StoreOp> ops, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.ISharedStoreProvider.DownloadAsync(string key, System.IO.Stream destination, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.ISharedStoreProvider.GetAsync(string key, string unlessVersion, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.ISharedStoreProvider.ListAsync(string prefix, bool shallow, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreListing>
+PluginSdk.Storage.ISharedStoreProvider.StageAsync(string key, System.IO.Stream source, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreUpload>
+PluginSdk.Storage.ISharedStoreProvider.StatAsync(string key, System.Threading.CancellationToken cancel) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore
+PluginSdk.Storage.SharedStore.BatchAsync(System.Collections.Generic.IReadOnlyList<PluginSdk.Storage.StoreOp> ops, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.DeleteAsync(string key, PluginSdk.Storage.StoreCondition condition, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.DownloadAsync(string key, System.IO.Stream destination, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.GetAsync(string key, string unlessVersion = null, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.ListAsync(string prefix = "", bool shallow = false, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreListing>
+PluginSdk.Storage.SharedStore.PutAsync(string key, byte[] data, PluginSdk.Storage.StoreCondition condition, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.StageAsync(string key, System.IO.Stream source, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreUpload>
+PluginSdk.Storage.SharedStore.StatAsync(string key, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.SharedStore.UploadAsync(string key, System.IO.Stream source, PluginSdk.Storage.StoreCondition condition, System.Threading.CancellationToken cancel = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Storage.StoreResult>
+PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.Conflict = 2 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.Invalid = 8 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.NoSpace = 7 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.NotFound = 1 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.NotModified = 3 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.Ok = 0 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.Timeout = 5 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.TooLarge = 6 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCode.Unavailable = 4 -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreCondition
+PluginSdk.Storage.StoreConditionKind
+PluginSdk.Storage.StoreConditionKind.Absent = 1 -> PluginSdk.Storage.StoreConditionKind
+PluginSdk.Storage.StoreConditionKind.Any = 0 -> PluginSdk.Storage.StoreConditionKind
+PluginSdk.Storage.StoreCondition.Kind.get -> PluginSdk.Storage.StoreConditionKind
+PluginSdk.Storage.StoreConditionKind.Version = 2 -> PluginSdk.Storage.StoreConditionKind
+PluginSdk.Storage.StoreCondition.StoreCondition() -> void
+PluginSdk.Storage.StoreCondition.Version.get -> string
+PluginSdk.Storage.StoreEntry
+PluginSdk.Storage.StoreEntry.IsFolder.get -> bool
+PluginSdk.Storage.StoreEntry.Key.get -> string
+PluginSdk.Storage.StoreEntry.ModifiedUtc.get -> System.DateTime
+PluginSdk.Storage.StoreEntry.Size.get -> long
+PluginSdk.Storage.StoreEntry.StoreEntry(string key, bool isFolder, long size, System.DateTime modifiedUtc) -> void
+PluginSdk.Storage.StoreListing
+PluginSdk.Storage.StoreListing.Code.get -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreListing.Entries.get -> System.Collections.Generic.IReadOnlyList<PluginSdk.Storage.StoreEntry>
+PluginSdk.Storage.StoreListing.Ok.get -> bool
+PluginSdk.Storage.StoreListing.StoreListing(PluginSdk.Storage.StoreCode code, System.Collections.Generic.IReadOnlyList<PluginSdk.Storage.StoreEntry> entries = null) -> void
+PluginSdk.Storage.StoreOp
+PluginSdk.Storage.StoreOp.Condition.get -> PluginSdk.Storage.StoreCondition
+PluginSdk.Storage.StoreOp.Data.get -> byte[]
+PluginSdk.Storage.StoreOp.Key.get -> string
+PluginSdk.Storage.StoreOpKind
+PluginSdk.Storage.StoreOpKind.Commit = 2 -> PluginSdk.Storage.StoreOpKind
+PluginSdk.Storage.StoreOpKind.Delete = 1 -> PluginSdk.Storage.StoreOpKind
+PluginSdk.Storage.StoreOp.Kind.get -> PluginSdk.Storage.StoreOpKind
+PluginSdk.Storage.StoreOpKind.Put = 0 -> PluginSdk.Storage.StoreOpKind
+PluginSdk.Storage.StoreOp.Upload.get -> PluginSdk.Storage.StoreUpload
+PluginSdk.Storage.StoreResult
+PluginSdk.Storage.StoreResult.Code.get -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreResult.Data.get -> byte[]
+PluginSdk.Storage.StoreResult.Detail.get -> string
+PluginSdk.Storage.StoreResult.FailedOp.get -> int
+PluginSdk.Storage.StoreResult.ModifiedUtc.get -> System.DateTime
+PluginSdk.Storage.StoreResult.Ok.get -> bool
+PluginSdk.Storage.StoreResult.Size.get -> long
+PluginSdk.Storage.StoreResult.StoreResult(PluginSdk.Storage.StoreCode code, string version = null, byte[] data = null, long size = 0, System.DateTime modifiedUtc = default(System.DateTime), int failedOp = -1, string detail = null) -> void
+PluginSdk.Storage.StoreResult.Version.get -> string
+PluginSdk.Storage.StoreUpload
+PluginSdk.Storage.StoreUpload.Code.get -> PluginSdk.Storage.StoreCode
+PluginSdk.Storage.StoreUpload.Id.get -> System.Guid
+PluginSdk.Storage.StoreUpload.Key.get -> string
+PluginSdk.Storage.StoreUpload.Ok.get -> bool
+PluginSdk.Storage.StoreUpload.Sha256.get -> byte[]
+PluginSdk.Storage.StoreUpload.Size.get -> long
+PluginSdk.Storage.StoreUpload.StoreUpload(PluginSdk.Storage.StoreCode code, string key, System.Guid id, long size, byte[] sha256) -> void
+static PluginSdk.Storage.PluginStorage.GetSharedStore(string pluginId) -> PluginSdk.Storage.SharedStore
+static PluginSdk.Storage.PluginStorage.RegisterStoreProvider(PluginSdk.Storage.ISharedStoreProvider provider) -> bool
+static PluginSdk.Storage.PluginStorage.UnregisterStoreProvider(PluginSdk.Storage.ISharedStoreProvider provider) -> bool
+static PluginSdk.Storage.SharedStore.ValidKey(string key) -> bool
+static PluginSdk.Storage.StoreCondition.Absent.get -> PluginSdk.Storage.StoreCondition
+static PluginSdk.Storage.StoreCondition.Any.get -> PluginSdk.Storage.StoreCondition
+static PluginSdk.Storage.StoreCondition.IfVersion(string version) -> PluginSdk.Storage.StoreCondition
+static PluginSdk.Storage.StoreOp.Commit(PluginSdk.Storage.StoreUpload upload, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
+static PluginSdk.Storage.StoreOp.Delete(string key, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
+static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp

@@ -23,7 +23,16 @@ namespace PluginSdk.Storage
         /// <summary>The cluster launcher's shared storage root, the same path on every node and the WA.</summary>
         public const string SharedRootVariable = "CLUSTER_SHARED_ROOT";
 
+        /// <summary>
+        /// Set by the cluster launcher when the cluster runs a storage service. The cluster plugin then
+        /// registers the store provider; until it has, <see cref="SharedStore"/> calls answer Unavailable
+        /// instead of writing files only this host sees.
+        /// </summary>
+        public const string StorageServiceVariable = "CLUSTER_STORAGE";
+
         private static string standaloneRoot;
+        private static ISharedStoreProvider storeProvider;
+        private static LocalSharedStore localStore;
 
         /// <summary>
         /// The launcher's per-server storage root for a plain dedicated server. Ignored in a cluster process.
@@ -103,6 +112,66 @@ namespace PluginSdk.Storage
             string directory = Path.Combine(root, "plugins", FolderName(pluginId));
             Directory.CreateDirectory(directory);
             return directory;
+        }
+
+        /// <summary>
+        /// The plugin's shared data as records and blobs behind an asynchronous API, for plugins that must
+        /// work on every host of a cluster: see <see cref="SharedStore"/>. Its keys are the paths of
+        /// <see cref="GetSharedDirectory"/>'s files relative to that directory, so a plugin can move from
+        /// the directory to the store without converting its data. The same identity rule applies.
+        /// Unlike the directory, this call succeeds without configured storage; the store's calls then
+        /// answer <see cref="StoreCode.Unavailable"/>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static SharedStore GetSharedStore(string pluginId)
+        {
+            if (!PluginRecordStore.ValidName(pluginId))
+                throw new ArgumentException(
+                    "Plugin identity cannot be used as a storage folder.",
+                    nameof(pluginId)
+                );
+            if (!PluginCluster.IsBoundOwner(Assembly.GetCallingAssembly(), pluginId))
+                throw new InvalidOperationException(
+                    "Plugin namespace does not match its loader identity."
+                );
+            return new SharedStore("plugins/" + FolderName(pluginId) + "/");
+        }
+
+        /// <summary>The cluster's storage backend. One provider at a time; a second Register returns false.</summary>
+        public static bool RegisterStoreProvider(ISharedStoreProvider provider)
+        {
+            if (provider == null)
+                throw new ArgumentNullException(nameof(provider));
+            return Interlocked.CompareExchange(ref storeProvider, provider, null) == null;
+        }
+
+        public static bool UnregisterStoreProvider(ISharedStoreProvider provider) =>
+            provider != null
+            && Interlocked.CompareExchange(ref storeProvider, null, provider) == provider;
+
+        /// <summary>
+        /// The backend of this process: the registered provider; else, where no storage service is
+        /// announced, the files under <see cref="Root"/>; else null (calls answer Unavailable).
+        /// </summary>
+        internal static ISharedStoreProvider StoreProvider()
+        {
+            ISharedStoreProvider registered = Volatile.Read(ref storeProvider);
+            if (registered != null)
+                return registered;
+            if (
+                PluginCluster.IsClusterProcess
+                && !string.IsNullOrWhiteSpace(
+                    Environment.GetEnvironmentVariable(StorageServiceVariable)
+                )
+            )
+                return null;
+            string root = Root;
+            if (root == null)
+                return null;
+            LocalSharedStore local = Volatile.Read(ref localStore);
+            if (local == null || local.Root != root)
+                Volatile.Write(ref localStore, local = new LocalSharedStore(root));
+            return local;
         }
 
         /// <summary>
