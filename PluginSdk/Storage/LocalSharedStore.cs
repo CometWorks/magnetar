@@ -285,8 +285,8 @@ namespace PluginSdk.Storage
 
         /// <summary>
         /// One writer at a time across the processes that share the root (a cluster on one host): a lock on
-        /// the first byte of the lock file. A byte-range lock, not an exclusive open: the game process does
-        /// not honor file sharing modes between processes, which a test with two nodes showed.
+        /// the first byte of the lock file, the kind the plugins' own file stores took before. Another
+        /// program can hold it the same way (fcntl on Linux, LockFile on Windows) to keep writers out.
         /// </summary>
         private FileStream TakeProcessLock(CancellationToken cancel)
         {

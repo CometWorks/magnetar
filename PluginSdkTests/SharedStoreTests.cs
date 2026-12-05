@@ -517,6 +517,53 @@ namespace PluginSdkTests
         }
 
         [Fact]
+        public async Task AWriteWaitsForAnotherProcessesWriteLock()
+        {
+            // Another process holds the byte-range lock, as a second node of a cluster on one host does
+            // while it writes. Needs python3 for that process; skipped where there is none.
+            if (Environment.OSVersion.Platform != PlatformID.Unix)
+                return;
+            Directory.CreateDirectory(root);
+            string lockFile = Path.Combine(root, ".storage-local.lock");
+            var start = new System.Diagnostics.ProcessStartInfo("python3")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add(
+                "import fcntl,sys,time\nf=open(sys.argv[1],'a+b')\nfcntl.lockf(f,fcntl.LOCK_EX,1,0)\nprint('held',flush=True)\ntime.sleep(2)"
+            );
+            start.ArgumentList.Add(lockFile);
+            System.Diagnostics.Process holder;
+            try
+            {
+                holder = System.Diagnostics.Process.Start(start);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return;
+            }
+            using (holder)
+            {
+                Assert.Equal("held", await holder.StandardOutput.ReadLineAsync());
+                SharedStore store = PluginStorage.GetSharedStore(Id);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                Task<StoreResult> writing = store.PutAsync(
+                    "live.cfg",
+                    Bytes("x"),
+                    StoreCondition.Any
+                );
+                Assert.True(watch.ElapsedMilliseconds < 200, "the call returns its task at once");
+                // Reads take no lock.
+                Assert.Equal(StoreCode.NotFound, (await store.GetAsync("live.cfg")).Code);
+                Assert.True((await writing).Ok);
+                Assert.InRange(watch.ElapsedMilliseconds, 1000, 4500);
+                holder.WaitForExit();
+            }
+        }
+
+        [Fact]
         public void TheStoreIsBoundToTheCallersIdentity()
         {
             Assert.Throws<InvalidOperationException>(() =>
