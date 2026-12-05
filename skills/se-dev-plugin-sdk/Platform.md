@@ -43,3 +43,26 @@ the facades do not cover, such as P/Invoke into OS-specific libraries.
 - The host also defines the usual target-framework symbols (`NETFRAMEWORK` or
   `NETCOREAPP`, plus `TRACE` and, in debug builds, `DEBUG`). On the legacy
   .NET Framework path the platform is always `PLATFORM_WINDOWS`.
+
+## PluginSdk contract symbols
+
+Magnetar compiles a plugin on the server that loads it, against the PluginSdk
+of that Magnetar. A plugin that names an SDK type or member an older Magnetar
+lacks does not compile there, and Magnetar skips it. To use a newer API and
+still load on older servers, keep that code behind the contract symbol:
+
+```csharp
+#if PLUGIN_SDK_1_2
+    store = new SharedBackend(PluginStorage.GetSharedStore(PluginId));
+#else
+    store = new FileBackend(PluginStorage.GetSharedDirectory(PluginId));
+#endif
+```
+
+Magnetar defines `PLUGIN_SDK_<major>_<minor>` for every minor of its PluginSdk
+contract up to its own: contract 1.2 defines `PLUGIN_SDK_1_0`, `PLUGIN_SDK_1_1`
+and `PLUGIN_SDK_1_2`. The symbols exist since Magnetar 2.4.3.13 (contract 1.2);
+an older Magnetar defines none, so test for the API you need and put the code
+for older servers in the `#else` branch. In the plugin's own `.csproj`, used by
+the IDE and unit tests, define the symbols of the Magnetar you build against in
+`DefineConstants`.
