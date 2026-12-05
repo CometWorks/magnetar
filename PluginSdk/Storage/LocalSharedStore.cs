@@ -259,9 +259,21 @@ namespace PluginSdk.Storage
                     try
                     {
                         using (FileStream processLock = TakeProcessLock(cancel))
-                            return processLock == null
-                                ? new StoreResult(StoreCode.Timeout, detail: "store lock file")
-                                : Apply(ops);
+                        {
+                            if (processLock == null)
+                                return new StoreResult(
+                                    StoreCode.Timeout,
+                                    detail: "store lock file"
+                                );
+                            try
+                            {
+                                return Apply(ops);
+                            }
+                            finally
+                            {
+                                processLock.Unlock(0, 1);
+                            }
+                        }
                     }
                     finally
                     {
@@ -271,30 +283,36 @@ namespace PluginSdk.Storage
                 cancel
             );
 
-        /// <summary>One writer at a time across the processes that share the root (a cluster on one host).</summary>
+        /// <summary>
+        /// One writer at a time across the processes that share the root (a cluster on one host): a lock on
+        /// the first byte of the lock file. A byte-range lock, not an exclusive open: the game process does
+        /// not honor file sharing modes between processes, which a test with two nodes showed.
+        /// </summary>
         private FileStream TakeProcessLock(CancellationToken cancel)
         {
             Directory.CreateDirectory(Root);
-            string path = Path.Combine(Root, ".storage-local.lock");
+            var file = new FileStream(
+                Path.Combine(Root, ".storage-local.lock"),
+                FileMode.OpenOrCreate,
+                FileAccess.ReadWrite,
+                FileShare.ReadWrite
+            );
             DateTime deadline = DateTime.UtcNow + LockWait;
             while (true)
             {
                 try
                 {
-                    return new FileStream(
-                        path,
-                        FileMode.OpenOrCreate,
-                        FileAccess.ReadWrite,
-                        FileShare.None
-                    );
+                    file.Lock(0, 1);
+                    return file;
                 }
-                catch (IOException) when (DateTime.UtcNow < deadline)
+                catch (IOException)
+                    when (DateTime.UtcNow < deadline && !cancel.IsCancellationRequested)
                 {
-                    cancel.ThrowIfCancellationRequested();
                     Thread.Sleep(10);
                 }
                 catch (IOException)
                 {
+                    file.Dispose();
                     return null;
                 }
             }
