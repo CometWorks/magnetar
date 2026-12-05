@@ -525,16 +525,15 @@ namespace PluginSdkTests
                 return;
             Directory.CreateDirectory(root);
             string lockFile = Path.Combine(root, ".storage-local.lock");
+            // Arguments, not ArgumentList: the tests also build for .NET Framework 4.8 on Windows
+            const string script =
+                "import fcntl,sys,time\nf=open(sys.argv[1],'a+b')\nfcntl.lockf(f,fcntl.LOCK_EX,1,0)\nprint('held',flush=True)\ntime.sleep(2)";
             var start = new System.Diagnostics.ProcessStartInfo("python3")
             {
+                Arguments = "-c \"" + script + "\" \"" + lockFile + "\"",
                 RedirectStandardOutput = true,
                 UseShellExecute = false,
             };
-            start.ArgumentList.Add("-c");
-            start.ArgumentList.Add(
-                "import fcntl,sys,time\nf=open(sys.argv[1],'a+b')\nfcntl.lockf(f,fcntl.LOCK_EX,1,0)\nprint('held',flush=True)\ntime.sleep(2)"
-            );
-            start.ArgumentList.Add(lockFile);
             System.Diagnostics.Process holder;
             try
             {
