@@ -4,6 +4,9 @@
 the server must see. It is the file-based sibling of [SharedState.md](SharedState.md): use shared
 state for small, fenced records and this directory for files and bulk data.
 
+A cluster with a host far from the main host has no common filesystem. Plugins that must work there
+use [SharedStore.md](SharedStore.md), which keeps the same files behind an asynchronous API.
+
 ```csharp
 using PluginSdk.Storage;
 
