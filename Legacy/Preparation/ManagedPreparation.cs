@@ -66,10 +66,11 @@ internal static class ManagedPreparation
                 Add(dependency);
         }
 
-        var loaded = new List<(PluginData Data, Assembly Assembly, GitHubPlugin Metadata)>();
+        var loaded =
+            new List<(PluginData Data, Assembly Assembly, GitHubPlugin Metadata, string Pinned)>();
         foreach (var data in selected.Values)
         {
-            GitHubPlugin metadata = ReadMetadata(data, manager.Profiles.Current);
+            GitHubPlugin metadata = ReadMetadata(data, manager.Profiles.Current, out string pinned);
             if (!data.TryLoadAssembly(out var assembly))
                 throw new InvalidDataException("Failed to prepare plugin: " + data.Id);
             // The checkout may have moved while the build read it.
@@ -86,7 +87,7 @@ internal static class ManagedPreparation
                 );
             if (loaded.Any(item => item.Assembly == assembly))
                 throw new InvalidDataException("Ambiguous assembly ownership: " + data.Id);
-            loaded.Add((data, assembly, metadata));
+            loaded.Add((data, assembly, metadata, pinned));
         }
         foreach (var item in loaded.Where(item => item.Data is LocalPlugin))
             if (
@@ -131,7 +132,7 @@ internal static class ManagedPreparation
             Directory.CreateDirectory(Path.Combine(staging, "CommonPlugins"));
             var configurations = new SortedDictionary<string, object>(StringComparer.Ordinal);
             var provenance = new List<object>();
-            foreach (var (data, assembly, metadata) in loaded)
+            foreach (var (data, assembly, metadata, pinned) in loaded)
             {
                 Type[] types = assembly.GetTypes();
                 Type[] plugins = types
@@ -175,6 +176,13 @@ internal static class ManagedPreparation
                 Directory.CreateDirectory(bundle);
                 CopyTree(bin, bundle, assembly.Location);
                 CopyFile(assembly.Location, Path.Combine(bundle, name + ".dll"));
+                // Nodes run the exported copy, so it must still be the pinned build.
+                if (pinned != null)
+                    PrebuiltProvenance.Check(
+                        Name(data),
+                        Path.Combine(bundle, name + ".dll"),
+                        pinned
+                    );
                 string sourceMetadata = Path.Combine(bundle, "source-metadata.xml");
                 if (!File.Exists(sourceMetadata))
                     using (var file = File.Create(sourceMetadata))
@@ -222,15 +230,16 @@ internal static class ManagedPreparation
                     new
                     {
                         id = data.Id,
-                        repository = metadata.RepoId,
-                        commit = metadata.Commit,
+                        repository = pinned == null ? metadata.RepoId : null,
+                        commit = pinned == null ? metadata.Commit : null,
                         source = data switch
                         {
+                            LocalPlugin when pinned != null => "prebuilt",
                             LocalPlugin => "local-metadata",
                             LocalFolderPlugin => "dev-folder",
                             _ => "github",
                         },
-                        assemblySha256 = Tools.GetFileHash(assembly.Location),
+                        assemblySha256 = pinned ?? Tools.GetFileHash(assembly.Location),
                     }
                 );
             }
@@ -286,9 +295,10 @@ internal static class ManagedPreparation
         return document.RootElement.Clone();
     }
 
-    private static GitHubPlugin ReadMetadata(PluginData data, Profile profile)
+    private static GitHubPlugin ReadMetadata(PluginData data, Profile profile, out string pinned)
     {
         GitHubPlugin metadata;
+        pinned = null;
         if (data is GitHubPlugin remote)
         {
             metadata = Tools.DeepCopy(remote);
@@ -332,6 +342,16 @@ internal static class ManagedPreparation
                 path,
                 "Local plugin needs GitHubPlugin provenance metadata: " + data.Id
             );
+            // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
+            pinned = PrebuiltProvenance.Verify(Name(data), path, local.Dll);
+            if (pinned != null)
+            {
+                if (metadata.Id != data.Id)
+                    throw new InvalidDataException(
+                        "Prebuilt plugin provenance requires its exact ID: " + data.Id
+                    );
+                return metadata;
+            }
         }
         else if (data is LocalFolderPlugin folder)
         {

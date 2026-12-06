@@ -69,13 +69,44 @@ The resulting directory contains:
 * `preparation.json`, the machine-readable result below.
 
 Both remote source plugins and metadata-backed local binary plugins must declare a
-repository and exact 40-character source commit. Alternate profile versions resolve
+repository and exact 40-character source commit, unless a local binary plugin is pinned
+by its assembly hash instead (prebuilt plugins, below). Alternate profile versions resolve
 to their actual repository and commit. Each local plugin must occupy a separate
 directory containing its DLL, dependencies and `PluginData`/`GitHubPlugin` XML metadata
 next to the DLL. The DLL must be named `plugin.dll` or match its directory name
 (for example `Local/quasar-agent/quasar-agent.dll` with `quasar-agent.xml`); the
 metadata's ID is the profile's `Local` entry. Local provenance is the supplied metadata's assertion; preparation
 does not reconstruct or attest the original local build.
+
+Since Magnetar 2.4.3.13, a local binary plugin can be exported as a prebuilt plugin
+instead: its metadata pins the SHA-256 of its DLL in an `AssemblySha256` element and
+needs no repository or commit. This suits plugins whose source is private or not
+built by Pulsar, which would otherwise have to name a repository and commit that
+nothing checks. The metadata is the same `GitHubPlugin` XML with one more element,
+which the loader ignores:
+
+```xml
+<?xml version="1.0"?>
+<PluginData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <Id>example</Id>
+  <FriendlyName>Example</FriendlyName>
+  <AssemblySha256>64 hexadecimal characters</AssemblySha256>
+  <Runtimes>CoreCLR</Runtimes>
+  <Platforms>Linux</Platforms>
+</PluginData>
+```
+
+The element appears once, as a child of `PluginData`, and holds the SHA-256 of the
+plugin's DLL file (for example `Local/example/example.dll`) as 64 hexadecimal
+characters. Case and surrounding whitespace don't matter; `sha256sum example.dll`
+prints it. Preparation hashes the DLL before loading it and refuses the export if
+the hash differs, and again checks the exported copy. Only the plugin's DLL is
+pinned: other files in its directory are exported as they are, and `files` records
+their hashes. `RepoId` and `Commit` are not required, and `preparation.json` does not
+report them. `source-metadata.xml` is the parsed manifest and does not include
+`AssemblySha256`; the pin is recorded only in `preparation.json`. The ID must still
+match the profile's `Local` entry. A local plugin without `AssemblySha256` keeps the
+`local-metadata` rules above.
 
 Since Magnetar 2.4.3.4, a development source folder (a `LocalPlugin` entry in
 `Sources/sources.xml` enabled by the profile's `DevFolder` list) is compiled as usual
@@ -132,7 +163,9 @@ rebuildable caches; the exported file hashes identify the frozen deployment byte
 ```
 
 `gameVersion` is the dedicated server's numeric build-version value, expressed as a
-string. `source` is `github`, `local-metadata` or `dev-folder`. `files` hashes every exported bundle
+string. `source` is `github`, `local-metadata`, `dev-folder` or `prebuilt`. A
+`prebuilt` plugin has `repository` and `commit` set to `null`; its `assemblySha256`
+is the verified pin. `files` hashes every exported bundle
 file; it excludes `preparation.json` itself. Consumers must verify hashes and copy the
 bundles into their approved immutable package before deployment.
 
@@ -167,3 +200,5 @@ FullyQualifiedName~PreparationDefaultsTests` covers multiple complete envelopes,
 constructor/getter exclusion, ambiguous/private configuration refusal and unavailable
 game-dependent defaults. `FullyQualifiedName~DevFolderProvenanceTests` covers the
 clean-checkout HEAD pin and the refusal of modified, untracked and non-git folders.
+`FullyQualifiedName~PrebuiltProvenanceTests` covers a matching `AssemblySha256`, a
+manifest without one, and the refusal of another build and of malformed or repeated pins.
