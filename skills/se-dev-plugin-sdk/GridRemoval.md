@@ -96,8 +96,8 @@ send short, with nothing awaited in between.
 - **Confirm is not durable.** A World Authority crash can list a confirmed removal again.
 - **Unsupported** in a cluster build without grid removal, and `UnconfirmedGridRemovalsAsync` returns null
   there or when the World Authority can't be reached. Null means unknown, not "none".
-- The calls are new in PluginSdk contract 1.2 (Magnetar after v2.4.3.12). A plugin that must also run on
-  older installs looks them up with reflection and treats their absence as `Unsupported`.
+- The calls are new in PluginSdk contract 1.4 (Magnetar after v2.4.3.15). A plugin that must still build
+  against an older Magnetar guards them with `#if PLUGIN_SDK_1_4` (see [Platform.md](Platform.md)).
 
 ## Plain dedicated server
 

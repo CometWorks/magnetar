@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Magnetar.Legacy.Arguments;
+using PluginSdk.Config;
 using Pulsar.Legacy.Loader;
 using Pulsar.Shared;
 using Sandbox;
@@ -38,7 +39,8 @@ internal static class MagnetarClientMod
 
     public static void ApplyToModList(List<MyObjectBuilder_Checkpoint.ModItem> mods)
     {
-        if (mods == null)
+        // Managed nodes load the mod list pinned and staged with their deployment.
+        if (mods == null || ManagedPluginConfiguration.Required)
             return;
 
         if (ServerFlags.NoImplicitMod)

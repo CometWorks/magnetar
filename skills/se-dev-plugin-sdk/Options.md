@@ -203,6 +203,52 @@ Key properties:
 - Enums work as struct members too — the struct's `[StructMember]` is enough,
   and the schema describes the member as `type = "enum"` with the enum's name.
 
+## Lookups (live search)
+
+`[Lookup("source")]` lets the UI search live values for a `string` or
+`List<string>`, as a top-level option or a struct member. The schema carries
+`lookup = "source"`. The plugin answers searches with a handler registered in
+`ConfigLookups` for its config class:
+
+```csharp
+public struct Rule
+{
+    [StructMember("Block subtype ids"), Lookup("blocks")]
+    public List<string> Blocks { get; set; }
+}
+
+[StringOption(description: "Default block"), Lookup("blocks")]
+public string DefaultBlock { get; set => SetField(ref field, value); } = "";
+
+// Once the values exist, e.g. after the session loads:
+ConfigLookups.Register<MyPluginConfig>("blocks", (query, limit) =>
+    blockSnapshot
+        .Where(b => b.SubtypeId.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+        .Take(limit)
+        .Select(b => new LookupItem(b.SubtypeId, caption: b.DisplayName, detail: b.ModName)));
+
+// On unload:
+ConfigLookups.Unregister(typeof(MyPluginConfig), "blocks");
+```
+
+- The stored value is still a plain string. The lookup only offers values; the
+  user can still type anything. Validate the value in the plugin as usual.
+- `LookupItem.Value` is stored when picked; `Caption` (defaults to `Value`) and
+  the optional `Detail` line are only shown.
+- The host calls the handler **off the game thread** while the user types, with
+  the query trimmed (empty = "show me some") and `limit` clamped to
+  1..`ConfigLookups.MaxLimit` (200). Search a snapshot taken on the game thread,
+  not live game state, and keep it fast.
+- Sources are keyed per config type, so two plugins can both use `"blocks"`.
+- Quasar's live plugin editor relays searches to the running server. Without a
+  running server (a staged cluster config) or without a registered handler,
+  the field stays a plain text input.
+- `[Lookup]` on anything but `string` / `List<string>` makes
+  `ConfigSchema.Build` throw.
+- New in PluginSdk contract 1.3 (Magnetar 2.4.3.14). A plugin that must still
+  load on older servers keeps the attribute and the registration behind
+  `#if PLUGIN_SDK_1_3` (see [Platform.md](Platform.md)).
+
 ## Built-in VRage value types
 
 The SDK has first-class support for a small set of VRage value types that

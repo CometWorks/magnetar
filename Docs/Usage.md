@@ -84,13 +84,16 @@ fall back to anonymous until you set `PULSAR_GITHUB_TOKEN`.
 
 ## Client companion mod
 
-By default Magnetar adds the Steam Workshop mod `MagnetarMod` (id `3750200326`)
+On standalone servers Magnetar adds the Steam Workshop mod `MagnetarMod` (id `3750200326`)
 to the world's mod list. Clients download it with the world like any other mod.
 It is the client-side receiver that lets server plugins built on the PluginSdk
 open mission-screen popups on players' screens. Pass `-noimplicitmod` to skip
 adding it and remove it from the active world mod list for that run.
 
-The server downloads the companion when the world loads, together with the
+Managed cluster nodes use the mod list staged with their deployment. Quasar includes
+MagnetarMod as a required profile entry and pins its Workshop version for every node.
+
+A standalone server downloads the companion when the world loads, together with the
 world's other mods, into the Workshop cache in the `-path` data folder,
 `content/244850/3750200326`. That cache is separate from the Steam client's
 Workshop folder, and an up-to-date copy is not downloaded again. If the download

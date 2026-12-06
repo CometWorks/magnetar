@@ -1,6 +1,6 @@
 # MagnetarMod
 
-Magnetar's companion world mod provides mission-screen popups, combat region boundaries and the **Magnetar Player Teleporter** for Space Engineers 1. The game loads the definitions, models and scripts from [src](src). For local testing, install that directory as a named local mod and enable it in an offline world. Magnetar normally adds the released companion to the world by Workshop ID. An unpublished checkout must be staged on both server and clients for multiplayer testing.
+Magnetar's companion world mod provides mission-screen popups, combat region boundaries and the **Magnetar Player Teleporter** for Space Engineers 1. The game loads the definitions, models and scripts from [src](src). For local testing, install that directory as a named local mod and enable it in an offline world. Standalone Magnetar adds the released companion by Workshop ID. Managed clusters load it from their staged mod profile. An unpublished checkout must be staged on both server and clients for multiplayer testing.
 
 Server plugins can use `PluginSdk.MissionScreens` to open a player's local mission screen. The existing secure channel for that feature is `48731`.
 

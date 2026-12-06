@@ -80,7 +80,8 @@ switch (saved.Code)
   bad command name or argument.
 - A waiting call holds one of the WA's in-flight request slots, so many waits during a slow save can make
   other requests answer `Capacity` (retry).
-- New in PluginSdk contract 1.2 (Magnetar after v2.4.3.12).
+- New in PluginSdk contract 1.4 (Magnetar after v2.4.3.15). A plugin that must still build against an older
+  Magnetar guards the call with `#if PLUGIN_SDK_1_4` (see [Platform.md](Platform.md)).
 
 **For cluster providers:** the wait is a request to the World Authority on the reserved topic
 `global:<command>` (empty payload, the command's operation id), which the SDK serves there by calling
