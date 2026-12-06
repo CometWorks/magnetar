@@ -159,7 +159,7 @@ namespace PluginSdk.Tests
                 PluginCluster.Unregister(older);
 
                 Assert.True(PluginCluster.Register(provider));
-                using var command = client.RegisterGlobalCommand("grant", payload => payload);
+                var command = client.RegisterGlobalCommand("grant", payload => payload);
                 async Task<PluginResultCode> Wait(
                     Action<TaskCompletionSource<PluginResultCode>> save
                 )
@@ -181,6 +181,15 @@ namespace PluginSdk.Tests
                 Assert.Equal(
                     PluginResultCode.Unavailable,
                     await Wait(save => save.SetException(new InvalidOperationException("fenced")))
+                );
+                Assert.Equal(
+                    PluginResultCode.Unavailable, // outside the contract: unknown
+                    await Wait(save => save.SetResult(PluginResultCode.Capacity))
+                );
+                command.Dispose(); // removes the save wait with the command
+                Assert.Equal(
+                    PluginResultCode.Unsupported,
+                    (await client.UntilGlobalCommandSavedAsync("grant", id, t)).Code
                 );
             }
             finally

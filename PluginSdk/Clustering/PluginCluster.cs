@@ -500,7 +500,8 @@ namespace PluginSdk.Clustering
         /// entry (it never ran there, a WA crash lost it, or it aged out of the ledger): run the command again with the
         /// same id. Unavailable, Timeout, Fenced, Capacity: unknown; wait again, or run the command again with the same
         /// id. Unsupported: this cluster build cannot tell, or the command is not registered on the World Authority.
-        /// Invalid: a bad command name or argument. Plain server: Success at once for an outcome it remembers.
+        /// Invalid: a bad command name or argument. Plain server: Success at once for an outcome it remembers, saved or
+        /// not (no event says a world save was written).
         /// </summary>
         public async Task<PluginResult> UntilGlobalCommandSavedAsync(
             string command,
