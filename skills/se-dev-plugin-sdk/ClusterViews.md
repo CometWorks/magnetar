@@ -94,3 +94,5 @@ What a caller can rely on:
 - **Any thread.** It is asynchronous, since the cluster provider may ask a remote service, and need
   not run on the game thread; but the code after the `await` may run off it: touch the world
   through a request handler (which runs on the game thread) or `InvokeOnGameThread`.
+- **New in PluginSdk contract 1.4** (Magnetar after v2.4.3.15). A plugin that must still build
+  against an older Magnetar guards the call with `#if PLUGIN_SDK_1_4` (see [Platform.md](Platform.md)).

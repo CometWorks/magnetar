@@ -112,3 +112,25 @@ PluginSdk.Clustering.PluginPointPlacement.Partition.set -> void
 PluginSdk.Clustering.PluginPointPlacement.PluginPointPlacement() -> void
 PluginSdk.Clustering.PluginPointPlacement.Target.get -> PluginSdk.Clustering.PluginTarget
 static PluginSdk.Clustering.PluginPointPlacement.Failure(PluginSdk.Clustering.PluginResultCode code) -> PluginSdk.Clustering.PluginPointPlacement
+const PluginSdk.Config.ConfigLookups.MaxLimit = 200 -> int
+PluginSdk.Config.ConfigLookupHandler
+PluginSdk.Config.ConfigLookups
+PluginSdk.Config.ConfigPropertyInfo.Lookup.get -> string
+PluginSdk.Config.ConfigPropertyInfo.Lookup.set -> void
+PluginSdk.Config.LookupAttribute
+PluginSdk.Config.LookupAttribute.LookupAttribute(string source) -> void
+PluginSdk.Config.LookupAttribute.Source.get -> string
+PluginSdk.Config.LookupItem
+PluginSdk.Config.LookupItem.Caption.get -> string
+PluginSdk.Config.LookupItem.Detail.get -> string
+PluginSdk.Config.LookupItem.LookupItem(string value, string caption = null, string detail = null) -> void
+PluginSdk.Config.LookupItem.Value.get -> string
+PluginSdk.Config.StructMemberInfo.Lookup.get -> string
+PluginSdk.Config.StructMemberInfo.Lookup.set -> void
+static PluginSdk.Config.ConfigLookups.IsRegistered(System.Type configType, string source) -> bool
+static PluginSdk.Config.ConfigLookups.QueryJson(System.Type configType, string source, string query, int limit) -> string
+static PluginSdk.Config.ConfigLookups.Query(System.Type configType, string source, string query, int limit) -> System.Collections.Generic.IReadOnlyList<PluginSdk.Config.LookupItem>
+static PluginSdk.Config.ConfigLookups.Register(System.Type configType, string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
+static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
+static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
+virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>

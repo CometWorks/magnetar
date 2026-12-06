@@ -417,6 +417,33 @@ namespace PluginSdk.Config
     }
 
     /// <summary>
+    /// Lets the UI search live values for a <c>string</c> or
+    /// <c>List&lt;string&gt;</c> option or struct member. The schema carries
+    /// <see cref="Source"/>; the plugin answers searches on it with a handler
+    /// registered in <see cref="ConfigLookups"/>. The stored value is still a
+    /// plain string the user can also type freely; the lookup only offers
+    /// suggestions. Without a running server, or without a registered handler,
+    /// the UI falls back to the plain text input.
+    /// </summary>
+    [AttributeUsage(
+        AttributeTargets.Property | AttributeTargets.Field,
+        AllowMultiple = false,
+        Inherited = true
+    )]
+    public sealed class LookupAttribute : Attribute
+    {
+        /// <summary>Name of the lookup source, unique within the config class.</summary>
+        public string Source { get; }
+
+        public LookupAttribute(string source)
+        {
+            if (string.IsNullOrWhiteSpace(source))
+                throw new ArgumentException("Lookup source is required.", nameof(source));
+            Source = source;
+        }
+    }
+
+    /// <summary>
     /// Overrides the UI caption shown for one member of an enum used as a
     /// configuration value. Applied to the enum field itself (e.g.
     /// <c>[EnumCaption("Low quality")] Low</c>). The member's identifier — not
