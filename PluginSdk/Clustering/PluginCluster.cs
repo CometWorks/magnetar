@@ -536,7 +536,7 @@ namespace PluginSdk.Clustering
         /// Serve <paramref name="command"/> on this process; register it on the World Authority (and on a plain
         /// server). The handler runs on the game thread, at most once per operation id while the ledger remembers
         /// it. Null when this cluster build has no ledger: a command that might run twice is not offered.
-        /// Topics starting "global/" are reserved for this.
+        /// Topics starting "global/" or "global:" are reserved for this.
         /// </summary>
         public IDisposable RegisterGlobalCommand(string command, Func<byte[], byte[]> handler)
         {
@@ -573,10 +573,7 @@ namespace PluginSdk.Clustering
                         )
                     )
             );
-            if (
-                !(ledger is IPluginDurableGlobalCommandLedger durable)
-                || !PluginRecordStore.ValidName(PluginGlobalCommands.SavedTopic(command))
-            )
+            if (!(ledger is IPluginDurableGlobalCommandLedger durable))
                 return served;
             var saved = provider.RegisterHandler(
                 plugin,
@@ -590,7 +587,11 @@ namespace PluginSdk.Clustering
                                 .ConfigureAwait(false),
                     }
             );
-            return new PluginGlobalCommands.Registrations(served, saved);
+            return new PluginHandlers.Registration(() =>
+            {
+                served.Dispose();
+                saved.Dispose();
+            });
         }
 
         private static T View<T>(Func<IPluginClusterViewProvider, T> cluster, Func<T> local)

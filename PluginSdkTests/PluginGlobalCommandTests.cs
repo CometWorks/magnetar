@@ -199,12 +199,7 @@ namespace PluginSdk.Tests
                 Guid operationId,
                 byte[] payload,
                 Func<byte[], byte[]> handler
-            ) =>
-                new PluginGlobalCommandResult
-                {
-                    Code = PluginResultCode.Success,
-                    Payload = handler(payload),
-                };
+            ) => throw new NotSupportedException();
         }
 
         /// <summary>Holds every save wait until the test answers it.</summary>

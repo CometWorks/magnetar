@@ -51,7 +51,8 @@ namespace PluginSdk.Clustering
         /// already does. Completes with NotFound when the ledger holds no such entry. Ask for that save rather than
         /// wait for the periodic one; concurrent waits can share one save. Until it completes, the wait holds one of
         /// the World Authority's in-flight request slots. Fault the task when this World Authority can no longer get
-        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable.
+        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only with Success or
+        /// NotFound, on any thread.
         /// </summary>
         Task<PluginResultCode> UntilSavedAsync(string plugin, string command, Guid operationId);
     }
@@ -60,22 +61,11 @@ namespace PluginSdk.Clustering
     {
         public const string TopicPrefix = "global/";
 
-        /// <summary>The reserved topic the SDK serves on the World Authority for the save wait of a command.</summary>
-        public static string SavedTopic(string command) => TopicPrefix + ".saved/" + command;
-
-        /// <summary>A command's handler and its save wait, removed together.</summary>
-        public sealed class Registrations : IDisposable
-        {
-            private readonly IDisposable[] items;
-
-            public Registrations(params IDisposable[] items) => this.items = items;
-
-            public void Dispose()
-            {
-                foreach (IDisposable item in items)
-                    item.Dispose();
-            }
-        }
+        /// <summary>
+        /// The reserved topic the SDK serves on the World Authority for the save wait of a command: as long as
+        /// <see cref="Topic"/>, and outside its namespace, so it fits every command name and matches none.
+        /// </summary>
+        public static string SavedTopic(string command) => "global:" + command;
 
         /// <summary>A command's result is an acknowledgement: the ledger keeps thousands of them (in a cluster, inside the
         /// World Authority's checkpoint), so a larger result fails the command. Bulk data belongs in records.</summary>

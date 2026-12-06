@@ -42,7 +42,7 @@ switch (result.Code)
   it as ready: calls from it answer `Unavailable` or `Fenced`, and broadcasts from others leave it out. Retry.
 - **Results are acknowledgements:** at most 4096 bytes (`MaxResultBytes`); a larger result fails the
   command. Put bulk data in [SharedState.md](SharedState.md) records.
-- **Payload** up to 64 KB, as for requests. Topics that start with `global/` are reserved.
+- **Payload** up to 64 KB, as for requests. Topics that start with `global/` or `global:` are reserved.
 
 ## Durability
 
@@ -79,24 +79,20 @@ switch (saved.Code)
 - **Unsupported:** this cluster build cannot tell, or the command is not registered on the WA.
 - A waiting call holds one of the WA's in-flight request slots, so many waits during a slow save can make
   other requests answer `Capacity` (retry).
-- **Plain server:** Success at once for an outcome the process remembers, NotFound otherwise. The game raises
-  no event once a world save has been written, so the SDK cannot wait for one; a crash loses the changes
-  since the last world save, and the in-memory ledger with them.
 - New in PluginSdk contract 1.2 (Magnetar after v2.4.3.12).
 
-**For cluster providers:** the wait is a request on the reserved topic `global/.saved/<command>` (empty
-payload, the command's operation id) that the SDK serves on the World Authority. It calls the optional
-`IPluginDurableGlobalCommandLedger.UntilSavedAsync(plugin, command, operationId)` there, on the game thread:
-look the entry up by those three alone, and complete with Success once a recoverable global save holds it
-(at once if one already does), or with NotFound when the ledger holds no such entry. Ask for that save
-instead of waiting for the periodic one, and let concurrent waits share it. Fault the task when the WA can
-no longer get the save (fenced, shutting down or unable to save); the caller sees `Unavailable`. Without
-the interface the wait answers `Unsupported`. Command names starting `.saved/` are reserved.
+**For cluster providers:** the wait is a request to the World Authority on the reserved topic
+`global:<command>` (empty payload, the command's operation id), which the SDK serves there by calling
+`IPluginDurableGlobalCommandLedger.UntilSavedAsync`. Implement that interface on the ledger; its XML doc is
+the contract. Without it the wait answers `Unsupported`.
 
 ## Plain dedicated server
 
 The command runs locally, once per id, remembered in memory for the process's lifetime (the 4096 most
 recent). `RegisterGlobalCommand` needs the plugin's opt-in (`PluginCluster.ForPlugin`), like requests.
+`UntilGlobalCommandSavedAsync` answers Success at once for an outcome the process remembers, NotFound
+otherwise: the game raises no event once a world save has been written, so the SDK cannot wait for one. A
+crash loses the changes since the last world save, and the in-memory ledger with them.
 
 In a cluster process whose cluster build has no ledger, `RegisterGlobalCommand` returns null: a
 command that might run twice is not offered.
