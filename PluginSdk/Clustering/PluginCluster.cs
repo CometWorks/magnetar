@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using VRageMath;
 
 namespace PluginSdk.Clustering
 {
@@ -344,36 +345,19 @@ namespace PluginSdk.Clustering
                             : PluginResultCode.Unsupported
                     )
                 );
-            return ProtectedBroadcast(() =>
-                provider.BroadcastAsync(
-                    PluginId,
-                    topic,
-                    payload,
-                    operationId,
-                    includeWorldAuthority,
-                    timeout,
-                    cancellationToken
-                )
+            return Protected(
+                () =>
+                    provider.BroadcastAsync(
+                        PluginId,
+                        topic,
+                        payload,
+                        operationId,
+                        includeWorldAuthority,
+                        timeout,
+                        cancellationToken
+                    ),
+                PluginBroadcastResult.Failure
             );
-        }
-
-        private static async Task<PluginBroadcastResult> ProtectedBroadcast(
-            Func<Task<PluginBroadcastResult>> action
-        )
-        {
-            try
-            {
-                return await action().ConfigureAwait(false)
-                    ?? PluginBroadcastResult.Failure(PluginResultCode.Unavailable);
-            }
-            catch (OperationCanceledException)
-            {
-                return PluginBroadcastResult.Failure(PluginResultCode.Timeout);
-            }
-            catch
-            {
-                return PluginBroadcastResult.Failure(PluginResultCode.Unavailable);
-            }
         }
 
         /// <summary>
@@ -403,6 +387,32 @@ namespace PluginSdk.Clustering
                 provider => provider.LocateEntity(entityId),
                 () => PluginLocalViews.LocateEntity(entityId)
             );
+
+        /// <summary>
+        /// Which partition covers <paramref name="position"/> (world coordinates), as the cluster last saw its
+        /// partitions: Online with a <see cref="PluginPointPlacement.Target"/> for <see cref="RequestAsync"/>,
+        /// Offline, or None for empty space, where any node may act. Plain server: Online on this process.
+        /// Unsupported when this cluster build has no lookup. Any thread.
+        /// </summary>
+        public Task<PluginPointPlacement> LocatePointAsync(
+            Vector3D position,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!position.IsValid())
+                return Task.FromResult(PluginPointPlacement.Failure(PluginResultCode.Invalid));
+            if (PluginCluster.Current is IPluginClusterLocateProvider provider)
+                return Protected(
+                    () => provider.LocatePointAsync(position, cancellationToken),
+                    PluginPointPlacement.Failure
+                );
+            return Task.FromResult(
+                !PluginCluster.IsClusterProcess ? PluginLocalViews.LocatePoint()
+                : PluginCluster.Current == null
+                    ? PluginPointPlacement.Failure(PluginResultCode.Unavailable)
+                : PluginPointPlacement.Failure(PluginResultCode.Unsupported)
+            );
+        }
 
         /// <summary>
         /// The server's time: game time (the same on every node), a never-stepping clock shared by the nodes,
@@ -640,20 +650,27 @@ namespace PluginSdk.Clustering
                 ?? throw new InvalidOperationException("Plugin services are unavailable.")
             ).RegisterHandler(PluginId, topic, handler);
 
-        private static async Task<PluginResult> Protected(Func<Task<PluginResult>> action)
+        private static Task<PluginResult> Protected(Func<Task<PluginResult>> action) =>
+            Protected(action, PluginResult.Failure);
+
+        private static async Task<T> Protected<T>(
+            Func<Task<T>> action,
+            Func<PluginResultCode, T> failure
+        )
+            where T : class
         {
             try
             {
                 return await action().ConfigureAwait(false)
-                    ?? PluginResult.Failure(PluginResultCode.Unavailable);
+                    ?? failure(PluginResultCode.Unavailable);
             }
             catch (OperationCanceledException)
             {
-                return PluginResult.Failure(PluginResultCode.Timeout);
+                return failure(PluginResultCode.Timeout);
             }
             catch
             {
-                return PluginResult.Failure(PluginResultCode.Unavailable);
+                return failure(PluginResultCode.Unavailable);
             }
         }
     }
