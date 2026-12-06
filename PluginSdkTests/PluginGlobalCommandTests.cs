@@ -18,10 +18,7 @@ namespace PluginSdk.Tests
             return PluginCluster.ForPlugin(Id);
         }
 
-        private static async Task<PluginGlobalCommandResult> Run(
-            StandalonePluginProvider provider,
-            Task<PluginGlobalCommandResult> call
-        )
+        private static async Task<T> Run<T>(StandalonePluginProvider provider, Task<T> call)
         {
             for (int i = 0; i < 200 && !call.IsCompleted; i++)
             {
@@ -31,10 +28,8 @@ namespace PluginSdk.Tests
             return await call;
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)] // a plain server has no World Authority to lose: a durable command answers at once
-        public async Task Plain_server_runs_a_global_command_once_per_operation_id(bool durable)
+        [Fact]
+        public async Task Plain_server_runs_a_global_command_once_per_operation_id()
         {
             string root = Path.Combine(Path.GetTempPath(), "plugin-global-" + Guid.NewGuid());
             var client = Client();
@@ -53,8 +48,7 @@ namespace PluginSdk.Tests
                         if (payload[0] == 1)
                             return new byte[5000];
                         return new[] { (byte)(payload[0] * 2) };
-                    },
-                    durable
+                    }
                 );
                 Assert.NotNull(command);
                 Guid a = Guid.NewGuid(),
@@ -66,6 +60,14 @@ namespace PluginSdk.Tests
                 );
                 Assert.Equal(PluginResultCode.Success, first.Code);
                 Assert.Equal(new byte[] { 42 }, first.Payload);
+                // No event says a world save was written, so a plain server answers the save wait at once.
+                var saved = await Run(provider, client.UntilGlobalCommandSavedAsync("grant", a, t));
+                Assert.Equal(PluginResultCode.Success, saved.Code);
+                var unknown = await Run(
+                    provider,
+                    client.UntilGlobalCommandSavedAsync("grant", Guid.NewGuid(), t)
+                );
+                Assert.Equal(PluginResultCode.NotFound, unknown.Code);
                 var retry = await Run(
                     provider,
                     client.ExecuteGlobalAsync("grant", new byte[] { 21 }, a, t)
@@ -136,48 +138,59 @@ namespace PluginSdk.Tests
         }
 
         [Fact]
-        public async Task Cluster_answers_a_durable_global_command_once_a_save_holds_it()
+        public async Task Cluster_waits_on_the_world_authority_until_a_save_holds_the_outcome()
         {
             var client = Client();
             string previous = Environment.GetEnvironmentVariable("CLUSTER_NODE_ID");
             Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", "node-1");
             var older = new LedgerProvider();
             var provider = new DurableLedgerProvider();
+            Guid id = Guid.NewGuid();
+            TimeSpan t = TimeSpan.FromSeconds(2);
             try
             {
-                // A cluster build without the capability offers the command, but not durably.
+                // A cluster build without the capability cannot tell.
                 Assert.True(PluginCluster.Register(older));
-                Assert.NotNull(client.RegisterGlobalCommand("grant", payload => payload));
-                Assert.Null(
-                    client.RegisterGlobalCommand("grant", payload => payload, durable: true)
-                );
+                using (client.RegisterGlobalCommand("grant", payload => payload))
+                    Assert.Equal(
+                        PluginResultCode.Unsupported,
+                        (await client.UntilGlobalCommandSavedAsync("grant", id, t)).Code
+                    );
                 PluginCluster.Unregister(older);
 
                 Assert.True(PluginCluster.Register(provider));
-                int runs = 0;
-                using var command = client.RegisterGlobalCommand(
-                    "grant",
-                    payload =>
-                    {
-                        runs++;
-                        return payload;
-                    },
-                    durable: true
+                var command = client.RegisterGlobalCommand("grant", payload => payload);
+                async Task<PluginResultCode> Wait(
+                    Action<TaskCompletionSource<PluginResultCode>> save
+                )
+                {
+                    var wait = client.UntilGlobalCommandSavedAsync("grant", id, t);
+                    Assert.False(wait.IsCompleted); // held on the World Authority until the save
+                    save(provider.Saved);
+                    return (await wait).Code;
+                }
+                Assert.Equal(
+                    PluginResultCode.Success,
+                    await Wait(save => save.SetResult(PluginResultCode.Success))
                 );
-                Assert.NotNull(command);
-                Guid id = Guid.NewGuid();
-                var answer = provider.Handler(
-                    new PluginMessage { OperationId = id, Payload = new byte[] { 7 } }
+                Assert.Equal((Id, "grant", id), provider.Waited);
+                Assert.Equal(
+                    PluginResultCode.NotFound,
+                    await Wait(save => save.SetResult(PluginResultCode.NotFound))
                 );
-                Assert.Equal((Id, "grant", id), provider.Waited); // the entry Execute just recorded
-                Assert.Equal(1, runs); // the handler ran at once...
-                Assert.False(answer.IsCompleted); // ...but the answer waits for the save
-                provider.Saved.SetResult(true);
-                var result = PluginGlobalCommands.Decode(
-                    new PluginResult { Code = PluginResultCode.Success, Payload = await answer }
+                Assert.Equal(
+                    PluginResultCode.Unavailable,
+                    await Wait(save => save.SetException(new InvalidOperationException("fenced")))
                 );
-                Assert.Equal(PluginResultCode.Success, result.Code);
-                Assert.Equal(new byte[] { 7 }, result.Payload);
+                Assert.Equal(
+                    PluginResultCode.Unavailable, // outside the contract: unknown
+                    await Wait(save => save.SetResult(PluginResultCode.Capacity))
+                );
+                command.Dispose(); // removes the save wait with the command
+                Assert.Equal(
+                    PluginResultCode.Unsupported,
+                    (await client.UntilGlobalCommandSavedAsync("grant", id, t)).Code
+                );
             }
             finally
             {
@@ -195,32 +208,33 @@ namespace PluginSdk.Tests
                 Guid operationId,
                 byte[] payload,
                 Func<byte[], byte[]> handler
-            ) =>
-                new PluginGlobalCommandResult
-                {
-                    Code = PluginResultCode.Success,
-                    Payload = handler(payload),
-                };
+            ) => throw new NotSupportedException();
         }
 
-        /// <summary>Holds every durable answer until the test says a global save holds it.</summary>
+        /// <summary>Holds every save wait until the test answers it.</summary>
         private sealed class DurableLedgerProvider
             : LedgerProvider,
                 IPluginDurableGlobalCommandLedger
         {
-            public readonly TaskCompletionSource<bool> Saved = new TaskCompletionSource<bool>();
+            public TaskCompletionSource<PluginResultCode> Saved;
             public (string, string, Guid) Waited;
 
-            public Task UntilSavedAsync(string plugin, string command, Guid operationId)
+            public Task<PluginResultCode> UntilSavedAsync(
+                string plugin,
+                string command,
+                Guid operationId
+            )
             {
                 Waited = (plugin, command, operationId);
+                Saved = new TaskCompletionSource<PluginResultCode>();
                 return Saved.Task;
             }
         }
 
+        /// <summary>Dispatches requests to this process's handlers, as the World Authority would.</summary>
         private class NoLedgerProvider : IPluginClusterProvider
         {
-            public Func<PluginMessage, Task<byte[]>> Handler;
+            private readonly PluginHandlers handlers = new PluginHandlers();
             public NodeContext Context => new NodeContext { Node = "node-1", Available = true };
             public event Action ContextChanged
             {
@@ -241,17 +255,27 @@ namespace PluginSdk.Tests
                 Guid operationId,
                 TimeSpan timeout,
                 CancellationToken cancellationToken
-            ) => Task.FromResult(PluginResult.Failure(PluginResultCode.Unsupported));
+            )
+            {
+                var reply = handlers.Enqueue(
+                    new PluginMessage
+                    {
+                        Plugin = plugin,
+                        Topic = topic,
+                        OperationId = operationId,
+                        Payload = payload,
+                    },
+                    () => true
+                );
+                handlers.Update();
+                return reply;
+            }
 
             public IDisposable RegisterHandler(
                 string plugin,
                 string topic,
                 Func<PluginMessage, Task<byte[]>> handler
-            )
-            {
-                Handler = handler;
-                return new MemoryStream();
-            }
+            ) => handlers.Register(plugin, topic, handler);
         }
     }
 }

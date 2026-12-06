@@ -114,9 +114,9 @@ the ids sorted and distinct (1 to 256) and the record copied, never null (at mos
 - **`RecordGridRemovalAsync`** runs on the World Authority under (plugin, operation id). If that id is
   known, answer `Success` when the ids and record are equal and `Conflict` otherwise, changing nothing.
   Otherwise record the removal (plugin, ids, record, time) and add the ids to the tombstone set. Answer
-  only once a recoverable global save holds both, as for a durable global command
-  ([GlobalCommands.md](GlobalCommands.md#durability)): ask for the save, let concurrent removals share it,
-  and fail (`Unavailable`) when this World Authority can no longer get it. Remember the id at least as long
+  only once a recoverable global save holds both, as `IPluginDurableGlobalCommandLedger.UntilSavedAsync`
+  waits for a global command ([GlobalCommands.md](GlobalCommands.md#durability)): ask for the save, let
+  concurrent removals share it, and fail (`Unavailable`) when this World Authority can no longer get it. Remember the id at least as long
   as its tombstones, apart from the global command ledger's window. Answer `Conflict`, `Invalid`,
   `Unsupported` or `Capacity` only when nothing was recorded; `Capacity` fits a plugin that holds too many
   unconfirmed removals.

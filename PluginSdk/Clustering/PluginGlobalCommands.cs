@@ -38,28 +38,34 @@ namespace PluginSdk.Clustering
     }
 
     /// <summary>
-    /// Optional provider capability: hold the answer of a global command registered with <c>durable: true</c> until a
-    /// World Authority that replaces this one would give the same answer. Without it, a cluster offers no durable
-    /// command. A cluster provider that cannot make an outcome survive the loss of its World Authority must not
-    /// implement it.
+    /// Optional ledger capability behind <see cref="PluginClusterClient.UntilGlobalCommandSavedAsync"/>: tell whether a
+    /// command's recorded outcome is in a save that a replacement World Authority restores. Without it, the wait
+    /// answers Unsupported.
     /// </summary>
     public interface IPluginDurableGlobalCommandLedger : IPluginGlobalCommandLedger
     {
         /// <summary>
-        /// Called on the game thread right after <see cref="IPluginGlobalCommandLedger.Execute"/> for the same command
-        /// and id, replays included. Completes once a recoverable global save holds the ledger's entry for that id, and
-        /// so every world change its handler made before it; at once if one already does, or if Execute recorded no
-        /// outcome for this call (a Conflict). Ask for that save rather than wait for the periodic one: until the task
-        /// completes, the answer holds one of the node's in-flight request slots. Concurrent calls can share one save.
-        /// Fault the task when this World Authority can no longer get the save (fenced, shutting down or unable to
-        /// save): the caller sees Unavailable and retries with the same id.
+        /// World Authority, game thread. Looks the entry up by (plugin, command, operation id), independently of any
+        /// earlier <see cref="IPluginGlobalCommandLedger.Execute"/> call in this process. Completes with Success once a
+        /// recoverable global save holds that entry, and with it the world changes its handler made; at once if one
+        /// already does. Completes with NotFound when the ledger holds no such entry. Ask for that save rather than
+        /// wait for the periodic one; concurrent waits can share one save. Until it completes, the wait holds one of
+        /// the World Authority's in-flight request slots. Fault the task when this World Authority can no longer get
+        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only with Success
+        /// or NotFound, on any thread.
         /// </summary>
-        Task UntilSavedAsync(string plugin, string command, Guid operationId);
+        Task<PluginResultCode> UntilSavedAsync(string plugin, string command, Guid operationId);
     }
 
     internal static class PluginGlobalCommands
     {
         public const string TopicPrefix = "global/";
+
+        /// <summary>
+        /// The reserved topic the SDK serves on the World Authority for the save wait of a command: as long as
+        /// <see cref="Topic"/>, and outside its namespace, so it fits every command name and matches none.
+        /// </summary>
+        public static string SavedTopic(string command) => "global:" + command;
 
         /// <summary>A command's result is an acknowledgement: the ledger keeps thousands of them (in a cluster, inside the
         /// World Authority's checkpoint), so a larger result fails the command. Bulk data belongs in records.</summary>
@@ -134,6 +140,24 @@ namespace PluginSdk.Clustering
             }
         }
 
+        /// <summary>A save-wait reply: one byte, Success or NotFound; anything else is unknown.</summary>
+        public static PluginResult DecodeSaved(PluginResult reply)
+        {
+            if (reply.Code != PluginResultCode.Success)
+                return reply;
+            var code =
+                reply.Payload?.Length == 1
+                    ? (PluginResultCode)reply.Payload[0]
+                    : PluginResultCode.Unavailable;
+            return new PluginResult
+            {
+                Code =
+                    code == PluginResultCode.Success || code == PluginResultCode.NotFound
+                        ? code
+                        : PluginResultCode.Unavailable,
+            };
+        }
+
         public static string Fingerprint(byte[] payload)
         {
             using (var sha = SHA256.Create())
@@ -144,8 +168,8 @@ namespace PluginSdk.Clustering
     }
 
     /// <summary>
-    /// The plain-server ledger: this process is the World Authority. In memory, the 4096 latest operations. A durable
-    /// command answers at once: a single process has no World Authority to lose.
+    /// The plain-server ledger: this process is the World Authority. In memory, the 4096 latest operations. The game
+    /// raises no event once a world save is written, so the save wait answers at once for an entry it holds.
     /// </summary>
     internal sealed class PluginLocalGlobalLedger : IPluginDurableGlobalCommandLedger
     {
@@ -166,7 +190,7 @@ namespace PluginSdk.Clustering
             Func<byte[], byte[]> handler
         )
         {
-            string key = plugin + "\n" + command + "\n" + operationId.ToString("N");
+            string key = Key(plugin, command, operationId);
             string fingerprint = PluginGlobalCommands.Fingerprint(payload);
             lock (sync)
                 if (results.TryGetValue(key, out var stored))
@@ -203,7 +227,21 @@ namespace PluginSdk.Clustering
             return result;
         }
 
-        public Task UntilSavedAsync(string plugin, string command, Guid operationId) =>
-            Task.CompletedTask;
+        public Task<PluginResultCode> UntilSavedAsync(
+            string plugin,
+            string command,
+            Guid operationId
+        )
+        {
+            lock (sync)
+                return Task.FromResult(
+                    results.ContainsKey(Key(plugin, command, operationId))
+                        ? PluginResultCode.Success
+                        : PluginResultCode.NotFound
+                );
+        }
+
+        private static string Key(string plugin, string command, Guid operationId) =>
+            plugin + "\n" + command + "\n" + operationId.ToString("N");
     }
 }

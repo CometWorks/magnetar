@@ -93,8 +93,8 @@ static PluginSdk.Storage.StoreOp.Commit(PluginSdk.Storage.StoreUpload upload, Pl
 static PluginSdk.Storage.StoreOp.Delete(string key, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 PluginSdk.Clustering.IPluginDurableGlobalCommandLedger
-PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId) -> System.Threading.Tasks.Task
-PluginSdk.Clustering.PluginClusterClient.RegisterGlobalCommand(string command, System.Func<byte[], byte[]> handler, bool durable) -> System.IDisposable
+PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResultCode>
+PluginSdk.Clustering.PluginClusterClient.UntilGlobalCommandSavedAsync(string command, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
 const PluginSdk.Clustering.PluginGridRemoval.MaxGrids = 256 -> int
 const PluginSdk.Clustering.PluginGridRemoval.MaxRecordBytes = 4096 -> int
 PluginSdk.Clustering.IPluginClusterGridRemovalProvider

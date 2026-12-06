@@ -119,7 +119,7 @@ compares across nodes.
 [ClusterEvents.md](ClusterEvents.md) raises node up/down, World Authority change and partition
 acquired/lost events, and lists the live nodes.
 [GlobalCommands.md](GlobalCommands.md) runs a plugin command on the World Authority exactly once per
-operation id, from any node.
+operation id, from any node, and tells when its outcome is in a global save.
 
 ## Minimal example
 
