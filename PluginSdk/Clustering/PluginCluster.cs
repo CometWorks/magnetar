@@ -462,8 +462,8 @@ namespace PluginSdk.Clustering
         /// <summary>
         /// Run <paramref name="command"/> on the World Authority exactly once for <paramref name="operationId"/>:
         /// a retry with the same id and payload returns the first outcome without running it again. The plugin
-        /// must be loaded on the WA and have called <see cref="RegisterGlobalCommand"/> there. Plain server:
-        /// runs locally, once.
+        /// must be loaded on the WA and have called <see cref="RegisterGlobalCommand(string, Func{byte[], byte[]})"/>
+        /// there. Plain server: runs locally, once.
         /// </summary>
         public async Task<PluginGlobalCommandResult> ExecuteGlobalAsync(
             string command,
@@ -500,7 +500,20 @@ namespace PluginSdk.Clustering
         /// it. Null when this cluster build has no ledger: a command that might run twice is not offered.
         /// Topics starting "global/" are reserved for this.
         /// </summary>
-        public IDisposable RegisterGlobalCommand(string command, Func<byte[], byte[]> handler)
+        public IDisposable RegisterGlobalCommand(string command, Func<byte[], byte[]> handler) =>
+            RegisterGlobalCommand(command, handler, durable: false);
+
+        /// <summary>
+        /// As <see cref="RegisterGlobalCommand(string, Func{byte[], byte[]})"/>; with <paramref name="durable"/> the
+        /// answer waits until a World Authority crash can no longer roll the outcome back (a global save holds it).
+        /// A plain server answers at once: it has no World Authority to lose. Null in a cluster whose build cannot
+        /// hold the answer (<see cref="IPluginDurableGlobalCommandLedger"/>): a durable command is not offered there.
+        /// </summary>
+        public IDisposable RegisterGlobalCommand(
+            string command,
+            Func<byte[], byte[]> handler,
+            bool durable
+        )
         {
             if (handler == null)
                 throw new ArgumentNullException(nameof(handler));
@@ -515,25 +528,29 @@ namespace PluginSdk.Clustering
             var ledger =
                 provider as IPluginGlobalCommandLedger
                 ?? (PluginCluster.IsClusterProcess ? null : PluginLocalGlobalLedger.Instance);
-            if (ledger == null)
+            var durableLedger = durable ? ledger as IPluginDurableGlobalCommandLedger : null;
+            if (ledger == null || (durable && durableLedger == null))
                 return null;
             string plugin = PluginId;
             var bounded = PluginGlobalCommands.Bounded(handler);
             return provider.RegisterHandler(
                 plugin,
                 PluginGlobalCommands.Topic(command),
-                message =>
-                    Task.FromResult(
-                        PluginGlobalCommands.Encode(
-                            ledger.Execute(
-                                plugin,
-                                command,
-                                message.OperationId,
-                                message.Payload,
-                                bounded
-                            )
-                        )
-                    )
+                async message =>
+                {
+                    var result = ledger.Execute(
+                        plugin,
+                        command,
+                        message.OperationId,
+                        message.Payload,
+                        bounded
+                    );
+                    if (durableLedger != null)
+                        await durableLedger
+                            .UntilSavedAsync(plugin, command, message.OperationId)
+                            .ConfigureAwait(false);
+                    return PluginGlobalCommands.Encode(result);
+                }
             );
         }
 

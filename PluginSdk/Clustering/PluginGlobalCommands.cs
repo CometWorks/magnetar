@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace PluginSdk.Clustering
 {
@@ -34,6 +35,26 @@ namespace PluginSdk.Clustering
             byte[] payload,
             Func<byte[], byte[]> handler
         );
+    }
+
+    /// <summary>
+    /// Optional provider capability: hold the answer of a global command registered with <c>durable: true</c> until a
+    /// World Authority that replaces this one would give the same answer. Without it, a cluster offers no durable
+    /// command. A cluster provider that cannot make an outcome survive the loss of its World Authority must not
+    /// implement it.
+    /// </summary>
+    public interface IPluginDurableGlobalCommandLedger : IPluginGlobalCommandLedger
+    {
+        /// <summary>
+        /// Called on the game thread right after <see cref="IPluginGlobalCommandLedger.Execute"/> for the same command
+        /// and id, replays included. Completes once a recoverable global save holds the ledger's entry for that id, and
+        /// so every world change its handler made before it; at once if one already does, or if Execute recorded no
+        /// outcome for this call (a Conflict). Ask for that save rather than wait for the periodic one: until the task
+        /// completes, the answer holds one of the node's in-flight request slots. Concurrent calls can share one save.
+        /// Fault the task when this World Authority can no longer get the save (fenced, shutting down or unable to
+        /// save): the caller sees Unavailable and retries with the same id.
+        /// </summary>
+        Task UntilSavedAsync(string plugin, string command, Guid operationId);
     }
 
     internal static class PluginGlobalCommands
@@ -122,8 +143,11 @@ namespace PluginSdk.Clustering
         }
     }
 
-    /// <summary>The plain-server ledger: this process is the World Authority. In memory, the 4096 latest operations.</summary>
-    internal sealed class PluginLocalGlobalLedger : IPluginGlobalCommandLedger
+    /// <summary>
+    /// The plain-server ledger: this process is the World Authority. In memory, the 4096 latest operations. A durable
+    /// command answers at once: a single process has no World Authority to lose.
+    /// </summary>
+    internal sealed class PluginLocalGlobalLedger : IPluginDurableGlobalCommandLedger
     {
         public static readonly PluginLocalGlobalLedger Instance = new PluginLocalGlobalLedger();
         private const int MaxEntries = 4096;
@@ -178,5 +202,8 @@ namespace PluginSdk.Clustering
             }
             return result;
         }
+
+        public Task UntilSavedAsync(string plugin, string command, Guid operationId) =>
+            Task.CompletedTask;
     }
 }
