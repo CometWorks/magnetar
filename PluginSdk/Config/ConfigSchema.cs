@@ -249,7 +249,35 @@ namespace PluginSdk.Config
                     break;
             }
 
+            info.Lookup = LookupSource(
+                prop.DeclaringType,
+                prop.Name,
+                t,
+                prop.GetCustomAttribute<LookupAttribute>()
+            );
             return info;
+        }
+
+        /// <summary>
+        /// Returns the <see cref="LookupAttribute.Source"/> of a member, or
+        /// <c>null</c> when it has none. A lookup only offers string values,
+        /// so the member must be a <c>string</c> or a <c>List&lt;string&gt;</c>.
+        /// </summary>
+        private static string LookupSource(
+            Type owner,
+            string memberName,
+            Type memberType,
+            LookupAttribute lookup
+        )
+        {
+            if (lookup == null)
+                return null;
+            if (memberType != typeof(string) && memberType != typeof(List<string>))
+                throw new InvalidOperationException(
+                    $"{owner?.Name}.{memberName} is marked [Lookup] but is {memberType.Name}; "
+                        + "a lookup member must be a string or a List<string>."
+                );
+            return lookup.Source;
         }
 
         private static StructInfo BuildStructInfo(
@@ -263,15 +291,20 @@ namespace PluginSdk.Config
 
             foreach (var field in structType.GetFields(BindingFlags.Public | BindingFlags.Instance))
             {
-                members.Add(
-                    DescribeStructMember(
-                        field.Name,
-                        field.FieldType,
-                        field.GetCustomAttribute<StructMemberAttribute>()?.Description,
-                        pendingStructs,
-                        schema
-                    )
+                var fieldInfo = DescribeStructMember(
+                    field.Name,
+                    field.FieldType,
+                    field.GetCustomAttribute<StructMemberAttribute>()?.Description,
+                    pendingStructs,
+                    schema
                 );
+                fieldInfo.Lookup = LookupSource(
+                    structType,
+                    field.Name,
+                    field.FieldType,
+                    field.GetCustomAttribute<LookupAttribute>()
+                );
+                members.Add(fieldInfo);
 
                 if (field.GetCustomAttribute<StructCaptionAttribute>() != null)
                     captionMember = ValidateCaptionMember(
@@ -289,15 +322,20 @@ namespace PluginSdk.Config
             {
                 if (!prop.CanRead || !prop.CanWrite)
                     continue;
-                members.Add(
-                    DescribeStructMember(
-                        prop.Name,
-                        prop.PropertyType,
-                        prop.GetCustomAttribute<StructMemberAttribute>()?.Description,
-                        pendingStructs,
-                        schema
-                    )
+                var propInfo = DescribeStructMember(
+                    prop.Name,
+                    prop.PropertyType,
+                    prop.GetCustomAttribute<StructMemberAttribute>()?.Description,
+                    pendingStructs,
+                    schema
                 );
+                propInfo.Lookup = LookupSource(
+                    structType,
+                    prop.Name,
+                    prop.PropertyType,
+                    prop.GetCustomAttribute<LookupAttribute>()
+                );
+                members.Add(propInfo);
 
                 if (prop.GetCustomAttribute<StructCaptionAttribute>() != null)
                     captionMember = ValidateCaptionMember(
@@ -607,6 +645,13 @@ namespace PluginSdk.Config
         /// — the stored value is still RGBA, but alpha stays fixed at 255.
         /// </summary>
         public bool? HasAlpha { get; set; }
+
+        /// <summary>
+        /// Set on <c>string</c> and <c>List&lt;string&gt;</c> options marked
+        /// <see cref="LookupAttribute"/>: the lookup source the UI searches
+        /// through the plugin's <see cref="ConfigLookups"/> handler.
+        /// </summary>
+        public string Lookup { get; set; }
     }
 
     /// <summary>
@@ -631,5 +676,11 @@ namespace PluginSdk.Config
         public string ValueEnum { get; set; }
         public string StructName { get; set; }
         public string EnumName { get; set; }
+
+        /// <summary>
+        /// Set on <c>string</c> and <c>List&lt;string&gt;</c> members marked
+        /// <see cref="LookupAttribute"/>: the lookup source the UI searches.
+        /// </summary>
+        public string Lookup { get; set; }
     }
 }

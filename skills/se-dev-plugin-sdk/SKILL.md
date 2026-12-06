@@ -84,7 +84,7 @@ for this revision. This handbook identifies which members plugins can use.
 |---|---|
 | [Config.md](Config.md) | Writing the config class itself — base class contract, property pattern, change notification (incl. the list/dict/struct in-place mutation pitfall). |
 | [Discovery.md](Discovery.md) | Making the config visible to Quasar — the public `PluginConfig`-typed property your `IPlugin` class must expose, and the pitfalls that leave it unregistered. |
-| [Options.md](Options.md) | Picking the right attribute for a value (bool, ranges, strings, lists, dicts, structs). |
+| [Options.md](Options.md) | Picking the right attribute for a value (bool, ranges, strings, lists, dicts, structs), and `[Lookup]` + `ConfigLookups` for a live search box on string values. |
 | [Layout.md](Layout.md) | Grouping options into tabs, sections and columns for the Web UI. |
 | [Storage.md](Storage.md) | Loading and saving — XML on disk, JSON over the wire. |
 | [Mutation.md](Mutation.md) | **Critical reading** before editing a list, dictionary or struct option at runtime — why in-place mutations need `NotifyChanged`. |
