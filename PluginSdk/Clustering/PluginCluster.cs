@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -553,6 +554,103 @@ namespace PluginSdk.Clustering
                 }
             );
         }
+
+        /// <summary>
+        /// Record that this plugin takes <paramref name="gridIds"/> (every grid of a connected group, each listed) out of
+        /// the world for good, before it closes them. Success: no save older than the removal can bring them back, on any
+        /// node; close them now. Until <see cref="ConfirmGridRemovalAsync"/>, <see cref="UnconfirmedGridRemovalsAsync"/>
+        /// lists the removal with <paramref name="record"/>. Conflict: the id was used with other grids or another record.
+        /// Capacity: nothing was recorded. Any other failure may have recorded it: retry with the same id. Plain server:
+        /// answers at once, in memory, no tombstones (GridRemoval.md). Unsupported in a cluster build without it.
+        /// </summary>
+        public Task<PluginResult> RecordGridRemovalAsync(
+            IReadOnlyCollection<long> gridIds,
+            byte[] record,
+            Guid operationId,
+            TimeSpan timeout,
+            CancellationToken cancellationToken = default
+        )
+        {
+            long[] ids = gridIds?.Distinct().OrderBy(id => id).ToArray();
+            record = record?.ToArray() ?? Array.Empty<byte>();
+            if (
+                ids == null
+                || ids.Length == 0
+                || ids.Length > PluginGridRemoval.MaxGrids
+                || record.Length > PluginGridRemoval.MaxRecordBytes
+                || operationId == Guid.Empty
+            )
+                return Task.FromResult(PluginResult.Failure(PluginResultCode.Invalid));
+            var removals = GridRemovals;
+            return removals == null
+                ? Task.FromResult(NoGridRemovals())
+                : Protected(() =>
+                    removals.RecordGridRemovalAsync(
+                        PluginId,
+                        ids,
+                        record,
+                        operationId,
+                        timeout,
+                        cancellationToken
+                    )
+                );
+        }
+
+        /// <summary>
+        /// This plugin's recorded grid removals that a global save holds and it has not confirmed, oldest first: finish
+        /// each (idempotently) and confirm it. Null when unknown (a cluster build without grid removals, or the World
+        /// Authority unreachable).
+        /// </summary>
+        public async Task<IReadOnlyList<PluginGridRemoval>> UnconfirmedGridRemovalsAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            var removals = GridRemovals;
+            if (removals == null)
+                return null;
+            try
+            {
+                return await removals
+                    .UnconfirmedGridRemovalsAsync(PluginId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The plugin finished the removal (its own record is written): drop it from the unconfirmed list. Success also
+        /// when it is not listed. Not durable: a World Authority crash can list it again, so finishing must be idempotent.
+        /// </summary>
+        public Task<PluginResult> ConfirmGridRemovalAsync(
+            Guid operationId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var removals = GridRemovals;
+            return removals == null
+                ? Task.FromResult(NoGridRemovals())
+                : Protected(() =>
+                    removals.ConfirmGridRemovalAsync(PluginId, operationId, cancellationToken)
+                );
+        }
+
+        private static IPluginClusterGridRemovalProvider GridRemovals =>
+            PluginCluster.Current as IPluginClusterGridRemovalProvider
+            ?? (PluginCluster.IsClusterProcess ? null : PluginLocalGridRemovals.Instance);
+
+        private static PluginResult NoGridRemovals() =>
+            PluginResult.Failure(
+                PluginCluster.Current == null
+                    ? PluginResultCode.Unavailable
+                    : PluginResultCode.Unsupported
+            );
 
         private static T View<T>(Func<IPluginClusterViewProvider, T> cluster, Func<T> local)
             where T : class

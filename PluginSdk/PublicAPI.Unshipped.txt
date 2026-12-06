@@ -95,3 +95,20 @@ static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.
 PluginSdk.Clustering.IPluginDurableGlobalCommandLedger
 PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId) -> System.Threading.Tasks.Task
 PluginSdk.Clustering.PluginClusterClient.RegisterGlobalCommand(string command, System.Func<byte[], byte[]> handler, bool durable) -> System.IDisposable
+const PluginSdk.Clustering.PluginGridRemoval.MaxGrids = 256 -> int
+const PluginSdk.Clustering.PluginGridRemoval.MaxRecordBytes = 4096 -> int
+PluginSdk.Clustering.IPluginClusterGridRemovalProvider
+PluginSdk.Clustering.IPluginClusterGridRemovalProvider.ConfirmGridRemovalAsync(string plugin, System.Guid operationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
+PluginSdk.Clustering.IPluginClusterGridRemovalProvider.RecordGridRemovalAsync(string plugin, long[] gridIds, byte[] record, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
+PluginSdk.Clustering.IPluginClusterGridRemovalProvider.UnconfirmedGridRemovalsAsync(string plugin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PluginSdk.Clustering.PluginGridRemoval>>
+PluginSdk.Clustering.PluginClusterClient.ConfirmGridRemovalAsync(System.Guid operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
+PluginSdk.Clustering.PluginClusterClient.RecordGridRemovalAsync(System.Collections.Generic.IReadOnlyCollection<long> gridIds, byte[] record, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
+PluginSdk.Clustering.PluginClusterClient.UnconfirmedGridRemovalsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PluginSdk.Clustering.PluginGridRemoval>>
+PluginSdk.Clustering.PluginGridRemoval
+PluginSdk.Clustering.PluginGridRemoval.GridIds.get -> long[]
+PluginSdk.Clustering.PluginGridRemoval.GridIds.set -> void
+PluginSdk.Clustering.PluginGridRemoval.OperationId.get -> System.Guid
+PluginSdk.Clustering.PluginGridRemoval.OperationId.set -> void
+PluginSdk.Clustering.PluginGridRemoval.PluginGridRemoval() -> void
+PluginSdk.Clustering.PluginGridRemoval.Record.get -> byte[]
+PluginSdk.Clustering.PluginGridRemoval.Record.set -> void

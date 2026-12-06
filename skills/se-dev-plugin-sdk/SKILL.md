@@ -110,6 +110,8 @@ World Authority - delivered once, locally, on a plain server.
 whether this process may change an entity (`LocateEntity`).
 [GridHandover.md](GridHandover.md) tells a plugin when a grid moves between cluster nodes and carries
 a per-grid state blob across the move.
+[GridRemoval.md](GridRemoval.md) takes grids out of the world so that no older save brings them back,
+for hangars, impounds and sales.
 [OfflineBlockers.md](OfflineBlockers.md) keeps a partition online while the plugin has work there
 with no player near.
 [ClusterClock.md](ClusterClock.md) gives the cluster-wide game time and a never-stepping clock that
