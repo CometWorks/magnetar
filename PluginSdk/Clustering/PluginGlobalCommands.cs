@@ -51,8 +51,8 @@ namespace PluginSdk.Clustering
         /// already does. Completes with NotFound when the ledger holds no such entry. Ask for that save rather than
         /// wait for the periodic one; concurrent waits can share one save. Until it completes, the wait holds one of
         /// the World Authority's in-flight request slots. Fault the task when this World Authority can no longer get
-        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only with Success or
-        /// NotFound, on any thread.
+        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only with Success
+        /// or NotFound, on any thread.
         /// </summary>
         Task<PluginResultCode> UntilSavedAsync(string plugin, string command, Guid operationId);
     }
@@ -138,6 +138,24 @@ namespace PluginSdk.Clustering
                         Error = Encoding.UTF8.GetString(body),
                     };
             }
+        }
+
+        /// <summary>A save-wait reply: one byte, Success or NotFound; anything else is unknown.</summary>
+        public static PluginResult DecodeSaved(PluginResult reply)
+        {
+            if (reply.Code != PluginResultCode.Success)
+                return reply;
+            var code =
+                reply.Payload?.Length == 1
+                    ? (PluginResultCode)reply.Payload[0]
+                    : PluginResultCode.Unavailable;
+            return new PluginResult
+            {
+                Code =
+                    code == PluginResultCode.Success || code == PluginResultCode.NotFound
+                        ? code
+                        : PluginResultCode.Unavailable,
+            };
         }
 
         public static string Fingerprint(byte[] payload)

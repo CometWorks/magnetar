@@ -497,10 +497,10 @@ namespace PluginSdk.Clustering
         /// <summary>
         /// Wait until the outcome of <paramref name="command"/> for <paramref name="operationId"/> is in a global save
         /// that survives a World Authority crash. Success: it is. NotFound: the World Authority's ledger has no such
-        /// entry (it never ran there, a WA crash lost it, or it aged out of the ledger): run the command again with
-        /// the same id. Unavailable, Timeout, Fenced: unknown; wait again, or run the command again with the same id.
-        /// Unsupported: this cluster build cannot tell, or the command is not registered on the World Authority.
-        /// Plain server: Success at once for an outcome it remembers.
+        /// entry (it never ran there, a WA crash lost it, or it aged out of the ledger): run the command again with the
+        /// same id. Unavailable, Timeout, Fenced, Capacity: unknown; wait again, or run the command again with the same
+        /// id. Unsupported: this cluster build cannot tell, or the command is not registered on the World Authority.
+        /// Invalid: a bad command name or argument. Plain server: Success at once for an outcome it remembers.
         /// </summary>
         public async Task<PluginResult> UntilGlobalCommandSavedAsync(
             string command,
@@ -523,13 +523,7 @@ namespace PluginSdk.Clustering
                     cancellationToken
                 )
                 .ConfigureAwait(false);
-            if (reply.Code != PluginResultCode.Success)
-                return reply;
-            return PluginResult.Failure(
-                reply.Payload?.Length == 1
-                    ? (PluginResultCode)reply.Payload[0]
-                    : PluginResultCode.Unavailable
-            );
+            return PluginGlobalCommands.DecodeSaved(reply);
         }
 
         /// <summary>

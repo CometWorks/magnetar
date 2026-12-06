@@ -73,10 +73,11 @@ switch (saved.Code)
 - **Success:** a recoverable global save holds the outcome. The WA asks for that save at once and concurrent
   waits share it, so the wait is about one save (seconds), not the save interval.
 - **NotFound:** the WA's ledger has no entry for this command and id. It never ran there, a WA crash lost
-  it, or it aged out of the ledger window (the same window that limits a retry of `ExecuteGlobalAsync`).
-  Running the command again with the same id is safe.
-- **Unavailable, Timeout, Fenced:** unknown. Wait again, or run the command again with the same id.
-- **Unsupported:** this cluster build cannot tell, or the command is not registered on the WA.
+  it, or it aged out of the ledger window. Run the command again with the same id; as for any retry of
+  `ExecuteGlobalAsync`, one that aged out runs again, so wait soon after the answer.
+- **Unavailable, Timeout, Fenced, Capacity:** unknown. Wait again, or run the command again with the same id.
+- **Unsupported:** this cluster build cannot tell, or the command is not registered on the WA. **Invalid:** a
+  bad command name or argument.
 - A waiting call holds one of the WA's in-flight request slots, so many waits during a slow save can make
   other requests answer `Capacity` (retry).
 - New in PluginSdk contract 1.2 (Magnetar after v2.4.3.12).
