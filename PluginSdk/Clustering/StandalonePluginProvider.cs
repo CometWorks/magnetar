@@ -13,12 +13,14 @@ namespace PluginSdk.Clustering
     public sealed class StandalonePluginProvider
         : IPluginClusterProvider,
             IPluginClusterBroadcastProvider,
+            IPluginClusterGridTombstoneProvider,
             IDisposable
     {
         private readonly object sync = new object();
         private readonly string path;
         private readonly FileStream lease;
         private PluginRecordStore store;
+        private readonly PluginLocalTombstones tombstones;
         private bool failed;
         private readonly PluginServiceDiagnostics diagnostics = new PluginServiceDiagnostics();
         private readonly PluginHandlers handlers = new PluginHandlers();
@@ -57,6 +59,7 @@ namespace PluginSdk.Clustering
                     : new PluginRecordStore();
                 store.Validate();
                 Save();
+                tombstones = new PluginLocalTombstones(directory);
             }
             catch
             {
@@ -242,8 +245,13 @@ namespace PluginSdk.Clustering
         public void Update()
         {
             diagnostics.Publish(Context, 0);
+            tombstones.Sweep(DateTime.UtcNow);
             handlers.Update();
         }
+
+        /// <summary>Plain-server tombstones: durable before the command answers, swept at world load.</summary>
+        public void TombstoneGrids(string plugin, long[] gridIds) =>
+            tombstones.Add(plugin, gridIds, DateTime.UtcNow);
 
         public void Dispose()
         {

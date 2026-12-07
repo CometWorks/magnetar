@@ -95,23 +95,6 @@ static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.
 PluginSdk.Clustering.IPluginDurableGlobalCommandLedger
 PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResultCode>
 PluginSdk.Clustering.PluginClusterClient.UntilGlobalCommandSavedAsync(string command, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
-const PluginSdk.Clustering.PluginGridRemoval.MaxGrids = 256 -> int
-const PluginSdk.Clustering.PluginGridRemoval.MaxRecordBytes = 4096 -> int
-PluginSdk.Clustering.IPluginClusterGridRemovalProvider
-PluginSdk.Clustering.IPluginClusterGridRemovalProvider.ConfirmGridRemovalAsync(string plugin, System.Guid operationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
-PluginSdk.Clustering.IPluginClusterGridRemovalProvider.RecordGridRemovalAsync(string plugin, long[] gridIds, byte[] record, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
-PluginSdk.Clustering.IPluginClusterGridRemovalProvider.UnconfirmedGridRemovalsAsync(string plugin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PluginSdk.Clustering.PluginGridRemoval>>
-PluginSdk.Clustering.PluginClusterClient.ConfirmGridRemovalAsync(System.Guid operationId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
-PluginSdk.Clustering.PluginClusterClient.RecordGridRemovalAsync(System.Collections.Generic.IReadOnlyCollection<long> gridIds, byte[] record, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
-PluginSdk.Clustering.PluginClusterClient.UnconfirmedGridRemovalsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<PluginSdk.Clustering.PluginGridRemoval>>
-PluginSdk.Clustering.PluginGridRemoval
-PluginSdk.Clustering.PluginGridRemoval.GridIds.get -> long[]
-PluginSdk.Clustering.PluginGridRemoval.GridIds.set -> void
-PluginSdk.Clustering.PluginGridRemoval.OperationId.get -> System.Guid
-PluginSdk.Clustering.PluginGridRemoval.OperationId.set -> void
-PluginSdk.Clustering.PluginGridRemoval.PluginGridRemoval() -> void
-PluginSdk.Clustering.PluginGridRemoval.Record.get -> byte[]
-PluginSdk.Clustering.PluginGridRemoval.Record.set -> void
 const PluginSdk.Config.ConfigLookups.MaxLimit = 200 -> int
 PluginSdk.Config.ConfigLookupHandler
 PluginSdk.Config.ConfigLookups
@@ -134,3 +117,10 @@ static PluginSdk.Config.ConfigLookups.Register(System.Type configType, string so
 static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+PluginSdk.Clustering.PluginClusterClient.CloseGridsForRemoval(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> PluginSdk.Clustering.PluginResultCode
+PluginSdk.Clustering.PluginClusterClient.TombstoneGrids(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> void
+PluginSdk.Clustering.PluginGridTombstones
+PluginSdk.Clustering.StandalonePluginProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+static PluginSdk.Clustering.PluginGridTombstones.MaxGrids.get -> int

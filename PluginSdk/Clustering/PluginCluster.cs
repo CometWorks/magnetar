@@ -1,7 +1,6 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -552,7 +551,10 @@ namespace PluginSdk.Clustering
             if (ledger == null)
                 return null;
             string plugin = PluginId;
-            var bounded = PluginGlobalCommands.Bounded(handler);
+            var bounded = PluginGridTombstones.Collecting(
+                plugin,
+                PluginGlobalCommands.Bounded(handler)
+            );
             var served = provider.RegisterHandler(
                 plugin,
                 PluginGlobalCommands.Topic(command),
@@ -591,101 +593,23 @@ namespace PluginSdk.Clustering
         }
 
         /// <summary>
-        /// Record that this plugin takes <paramref name="gridIds"/> (every grid of a connected group, each listed) out of
-        /// the world for good, before it closes them. Success: no save older than the removal can bring them back, on any
-        /// node; close them now. Until <see cref="ConfirmGridRemovalAsync"/>, <see cref="UnconfirmedGridRemovalsAsync"/>
-        /// lists the removal with <paramref name="record"/>. Conflict: the id was used with other grids or another record.
-        /// Capacity: nothing was recorded. Any other failure may have recorded it: retry with the same id. Plain server:
-        /// answers at once, in memory, no tombstones (GridRemoval.md). Unsupported in a cluster build without it.
+        /// World Authority (and plain server), inside one of this plugin's global command handlers only: tombstone
+        /// <paramref name="gridIds"/> as part of the command's outcome, so no node keeps a grid with one of those ids
+        /// once a save holds it (GridRemoval.md). Takes effect when the handler returns; a handler that throws
+        /// tombstones nothing. At most <see cref="PluginGridTombstones.MaxGrids"/> per command. Throws outside a
+        /// handler, and NotSupportedException when this build has no tombstones.
         /// </summary>
-        public Task<PluginResult> RecordGridRemovalAsync(
-            IReadOnlyCollection<long> gridIds,
-            byte[] record,
-            Guid operationId,
-            TimeSpan timeout,
-            CancellationToken cancellationToken = default
-        )
-        {
-            long[] ids = gridIds?.Distinct().OrderBy(id => id).ToArray();
-            record = record?.ToArray() ?? Array.Empty<byte>();
-            if (
-                ids == null
-                || ids.Length == 0
-                || ids.Length > PluginGridRemoval.MaxGrids
-                || record.Length > PluginGridRemoval.MaxRecordBytes
-                || operationId == Guid.Empty
-            )
-                return Task.FromResult(PluginResult.Failure(PluginResultCode.Invalid));
-            var removals = GridRemovals;
-            return removals == null
-                ? Task.FromResult(NoGridRemovals())
-                : Protected(() =>
-                    removals.RecordGridRemovalAsync(
-                        PluginId,
-                        ids,
-                        record,
-                        operationId,
-                        timeout,
-                        cancellationToken
-                    )
-                );
-        }
+        public void TombstoneGrids(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Add(PluginId, gridIds);
 
         /// <summary>
-        /// This plugin's recorded grid removals that a global save holds and it has not confirmed, oldest first: finish
-        /// each (idempotently) and confirm it. Null when unknown (a cluster build without grid removals, or the World
-        /// Authority unreachable).
+        /// The node that holds <paramref name="gridIds"/>, game thread: close them for a durable removal, all or none.
+        /// Success: closed. Fenced: one is not <see cref="PluginEntityResidence.Local"/> here (or not a top-level grid),
+        /// none closed. Unsupported: this build has no tombstones, so the removal could not be made durable. Invalid:
+        /// none, or more than <see cref="PluginGridTombstones.MaxGrids"/>.
         /// </summary>
-        public async Task<IReadOnlyList<PluginGridRemoval>> UnconfirmedGridRemovalsAsync(
-            CancellationToken cancellationToken = default
-        )
-        {
-            var removals = GridRemovals;
-            if (removals == null)
-                return null;
-            try
-            {
-                return await removals
-                    .UnconfirmedGridRemovalsAsync(PluginId, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// The plugin finished the removal (its own record is written): drop it from the unconfirmed list. Success also
-        /// when it is not listed. Not durable: a World Authority crash can list it again, so finishing must be idempotent.
-        /// </summary>
-        public Task<PluginResult> ConfirmGridRemovalAsync(
-            Guid operationId,
-            CancellationToken cancellationToken = default
-        )
-        {
-            var removals = GridRemovals;
-            return removals == null
-                ? Task.FromResult(NoGridRemovals())
-                : Protected(() =>
-                    removals.ConfirmGridRemovalAsync(PluginId, operationId, cancellationToken)
-                );
-        }
-
-        private static IPluginClusterGridRemovalProvider GridRemovals =>
-            PluginCluster.Current as IPluginClusterGridRemovalProvider
-            ?? (PluginCluster.IsClusterProcess ? null : PluginLocalGridRemovals.Instance);
-
-        private static PluginResult NoGridRemovals() =>
-            PluginResult.Failure(
-                PluginCluster.Current == null
-                    ? PluginResultCode.Unavailable
-                    : PluginResultCode.Unsupported
-            );
+        public PluginResultCode CloseGridsForRemoval(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Close(this, gridIds);
 
         private static T View<T>(Func<IPluginClusterViewProvider, T> cluster, Func<T> local)
             where T : class
