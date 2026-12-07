@@ -73,7 +73,7 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         return profile;
     }
 
-    private string Verify() => PrebuiltProvenance.Verify("example", manifest, dll, local);
+    private string Verify() => PrebuiltProvenance.Verify("example", manifest, dll);
 
     [Fact]
     public void ManifestWithoutPinIsNotPrebuilt()
@@ -163,12 +163,7 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         Manifest(Pin, path: Path.ChangeExtension(elsewhere, ".xml"));
 
         var error = Assert.Throws<InvalidDataException>(() =>
-            PrebuiltProvenance.Verify(
-                "example",
-                Path.ChangeExtension(elsewhere, ".xml"),
-                elsewhere,
-                local
-            )
+            PrebuiltProvenance.Verify("example", Path.ChangeExtension(elsewhere, ".xml"), elsewhere)
         );
         Assert.Contains("Local/example/example.dll", error.Message);
     }
@@ -184,12 +179,7 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         );
 
         Assert.Throws<InvalidDataException>(() =>
-            PrebuiltProvenance.Verify(
-                "example-",
-                Path.ChangeExtension(trailing, ".xml"),
-                trailing,
-                local
-            )
+            PrebuiltProvenance.Verify("example-", Path.ChangeExtension(trailing, ".xml"), trailing)
         );
     }
 
@@ -203,12 +193,7 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         Profile profile = Profile("example");
 
         ManagedPreparation.CheckLocal(plugin, profile, [], local);
-        GitHubPlugin metadata = ManagedPreparation.ReadMetadata(
-            plugin,
-            profile,
-            local,
-            out string pinned
-        );
+        GitHubPlugin metadata = ManagedPreparation.ReadMetadata(plugin, profile, out string pinned);
         string bundle = Path.Combine(root, "CommonPlugins", "example");
         Directory.CreateDirectory(bundle);
         File.Copy(dll, Path.Combine(bundle, "example.dll"));
@@ -231,7 +216,6 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         GitHubPlugin metadata = ManagedPreparation.ReadMetadata(
             plugin,
             Profile("example"),
-            local,
             out string pinned
         );
         string written = Path.Combine(root, "written.xml");
@@ -267,9 +251,10 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         Profile profile = Profile("example");
         profile.GitHub.Add(new GitHubPluginConfig { Id = "example" });
 
-        Assert.Throws<InvalidDataException>(() =>
+        var error = Assert.Throws<InvalidDataException>(() =>
             ManagedPreparation.CheckLocal(new LocalPlugin(dll, local), profile, [], local)
         );
+        Assert.Contains("would replace another plugin", error.Message);
     }
 
     [Fact]
@@ -295,7 +280,7 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         string loose = Path.Combine(local, "loose.dll");
         File.Copy(dll, loose);
 
-        Assert.Throws<InvalidDataException>(() =>
+        var error = Assert.Throws<InvalidDataException>(() =>
             ManagedPreparation.CheckLocal(
                 new LocalPlugin(loose, local),
                 Profile("loose.dll"),
@@ -303,5 +288,6 @@ public sealed class PrebuiltProvenanceTests : IDisposable
                 local
             )
         );
+        Assert.Contains("directly in Local", error.Message);
     }
 }

@@ -1,9 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Xml;
 using System.Xml.Linq;
+using Pulsar.Shared;
 
 namespace Magnetar.Legacy.Preparation;
 
@@ -19,9 +19,8 @@ internal static class PrebuiltProvenance
     /// Returns the SHA-256 that <paramref name="manifest"/> pins, after checking that
     /// <paramref name="dll"/> has it, or null when the manifest pins none.
     /// </summary>
-    /// <param name="plugin">The plugin's ID.</param>
-    /// <param name="localRoot">The <c>Local</c> folder; a prebuilt plugin is <c>Local/&lt;id&gt;/&lt;id&gt;.dll</c>.</param>
-    internal static string Verify(string plugin, string manifest, string dll, string localRoot)
+    /// <param name="plugin">The plugin's ID; a prebuilt plugin is <c>Local/&lt;id&gt;/&lt;id&gt;.dll</c>.</param>
+    internal static string Verify(string plugin, string manifest, string dll)
     {
         XElement root;
         using (
@@ -72,8 +71,8 @@ internal static class PrebuiltProvenance
         if (
             !char.IsLetterOrDigit(plugin[0])
             || !char.IsLetterOrDigit(plugin[plugin.Length - 1])
-            || Path.GetFullPath(dll)
-                != Path.Combine(Path.GetFullPath(localRoot), plugin, plugin + ".dll")
+            || Path.GetFileName(dll) != plugin + ".dll"
+            || Path.GetFileName(Path.GetDirectoryName(dll)) != plugin
         )
             throw new InvalidDataException(
                 "Prebuilt plugin "
@@ -92,10 +91,7 @@ internal static class PrebuiltProvenance
     /// <summary>Throws unless <paramref name="dll"/> has the SHA-256 <paramref name="pinned"/>.</summary>
     internal static void Check(string plugin, string dll, string pinned)
     {
-        string actual;
-        using (var sha = SHA256.Create())
-        using (var file = File.OpenRead(dll))
-            actual = string.Concat(sha.ComputeHash(file).Select(b => b.ToString("x2")));
+        string actual = Tools.GetFileHash(dll);
         if (actual != pinned)
             throw new InvalidDataException(
                 "Prebuilt plugin "

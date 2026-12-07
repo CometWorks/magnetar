@@ -62,7 +62,12 @@ internal static class ManagedPreparation
                 throw new InvalidDataException(
                     "Cluster role plugins belong to the cluster runtime package: " + id
                 );
-            CheckLocal(data, manager.Profiles.Current, corePlugins, LocalRoot(manager));
+            CheckLocal(
+                data,
+                manager.Profiles.Current,
+                corePlugins,
+                Path.Combine(manager.PulsarDir, "Local")
+            );
             selected.Add(id, data);
             foreach (string dependency in data.DependencyIds ?? [])
                 Add(dependency);
@@ -72,12 +77,7 @@ internal static class ManagedPreparation
             new List<(PluginData Data, Assembly Assembly, GitHubPlugin Metadata, string Pinned)>();
         foreach (var data in selected.Values)
         {
-            GitHubPlugin metadata = ReadMetadata(
-                data,
-                manager.Profiles.Current,
-                LocalRoot(manager),
-                out string pinned
-            );
+            GitHubPlugin metadata = ReadMetadata(data, manager.Profiles.Current, out string pinned);
             if (!data.TryLoadAssembly(out var assembly))
                 throw new InvalidDataException("Failed to prepare plugin: " + data.Id);
             // The checkout may have moved while the build read it.
@@ -302,9 +302,6 @@ internal static class ManagedPreparation
         return document.RootElement.Clone();
     }
 
-    private static string LocalRoot(ConfigManager manager) =>
-        Path.Combine(manager.PulsarDir, "Local");
-
     /// <summary>
     /// Refuses a local DLL that stands in for a plugin the profile doesn't select as local, or whose
     /// folder would carry other plugins to every host. Runs before any plugin assembly loads.
@@ -331,7 +328,7 @@ internal static class ManagedPreparation
                     + data.Id
                     + " at "
                     + local.Dll
-                    + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list and is no core, hub or dev folder plugin; otherwise remove the DLL."
+                    + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list and is not the ID of a core, hub or dev folder plugin; otherwise remove the DLL."
             );
         string folder = Path.GetDirectoryName(Path.GetFullPath(local.Dll));
         if (!Tools.PathsEqual(Path.GetDirectoryName(folder), localRoot))
@@ -369,12 +366,7 @@ internal static class ManagedPreparation
         document.Save(path);
     }
 
-    internal static GitHubPlugin ReadMetadata(
-        PluginData data,
-        Profile profile,
-        string localRoot,
-        out string pinned
-    )
+    internal static GitHubPlugin ReadMetadata(PluginData data, Profile profile, out string pinned)
     {
         GitHubPlugin metadata;
         pinned = null;
@@ -421,17 +413,12 @@ internal static class ManagedPreparation
                 path,
                 "Local plugin needs GitHubPlugin provenance metadata: " + data.Id
             );
-            // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
             RefuseLink(local.Dll);
-            pinned = PrebuiltProvenance.Verify(data.Id, path, local.Dll, localRoot);
+            // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
+            // Its ID is the manifest's, as Pulsar read it, and names its folder and DLL.
+            pinned = PrebuiltProvenance.Verify(data.Id, path, local.Dll);
             if (pinned != null)
-            {
-                if (metadata.Id != data.Id)
-                    throw new InvalidDataException(
-                        "Prebuilt plugin provenance requires its exact ID: " + data.Id
-                    );
                 return metadata;
-            }
         }
         else if (data is LocalFolderPlugin folder)
         {

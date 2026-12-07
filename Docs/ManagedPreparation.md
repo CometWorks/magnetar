@@ -85,7 +85,7 @@ or `DevFolder` lists, and is not a core plugin or `direct-transport`. Its folder
 sit directly in `Local/` and must not hold another plugin (a `plugin.dll`, or a DLL
 named after its folder) in a nested folder. These checks run before any plugin
 assembly loads. A local DLL that fails them is refused, not left out: remove it, or
-add its ID to the profile's `Local` list.
+if it should be exported, list its ID only under `Local`.
 
 Since Magnetar 2.4.3.16, a local binary plugin can be exported as a prebuilt plugin
 instead: its metadata pins the SHA-256 of its DLL in an `AssemblySha256` element and
