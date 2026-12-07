@@ -53,8 +53,9 @@ namespace PluginSdk.Clustering
         /// rather than wait for the periodic one; concurrent waits can share one save. Until it completes, the wait
         /// holds one of the World Authority's in-flight request slots. Fault the task when this World Authority can no
         /// longer get the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only
-        /// with Success or NotFound, on any thread. <paramref name="cancellationToken"/> fires when the caller's
-        /// timeout has passed: stop waiting, release what the wait holds, and cancel or fault the task.
+        /// with Success or NotFound, on any thread. <paramref name="cancellationToken"/> fires on a timer thread, at or
+        /// shortly after the caller's deadline: stop waiting, release what the wait holds, and cancel or fault the
+        /// task.
         /// </summary>
         Task<PluginResultCode> UntilSavedAsync(
             string plugin,
@@ -68,22 +69,21 @@ namespace PluginSdk.Clustering
     {
         public const string TopicPrefix = "global/";
 
+        public const string SavedTopicPrefix = "global:";
+
         /// <summary>
         /// The reserved topic the SDK serves on the World Authority for the save wait of a command: as long as
         /// <see cref="Topic"/>, and outside its namespace, so it fits every command name and matches none.
         /// </summary>
         public static string SavedTopic(string command) => SavedTopicPrefix + command;
 
-        public const string SavedTopicPrefix = "global:";
-
-        /// <summary>A save-wait request carries the caller's timeout: milliseconds, 4 bytes little-endian.</summary>
+        /// <summary>
+        /// A save-wait request carries the caller's timeout, (0, <see cref="MaxWait"/>]: milliseconds, 4 bytes
+        /// little-endian.
+        /// </summary>
         public static byte[] SavedRequest(TimeSpan timeout)
         {
-            int ms = (int)
-                Math.Min(
-                    Math.Ceiling(Math.Max(timeout.TotalMilliseconds, 0)),
-                    MaxWait.TotalMilliseconds
-                );
+            int ms = (int)Math.Ceiling(timeout.TotalMilliseconds);
             return new[] { (byte)ms, (byte)(ms >> 8), (byte)(ms >> 16), (byte)(ms >> 24) };
         }
 
@@ -125,8 +125,26 @@ namespace PluginSdk.Clustering
                     };
             };
 
+        /// <summary>A save-wait reply: one byte, Success or NotFound; anything else is unknown.</summary>
+        public static PluginResult DecodeSaved(PluginResult reply)
+        {
+            if (reply.Code != PluginResultCode.Success)
+                return reply;
+            var code =
+                reply.Payload?.Length == 1
+                    ? (PluginResultCode)reply.Payload[0]
+                    : PluginResultCode.Unavailable;
+            return new PluginResult
+            {
+                Code =
+                    code == PluginResultCode.Success || code == PluginResultCode.NotFound
+                        ? code
+                        : PluginResultCode.Unavailable,
+            };
+        }
+
         /// <summary>The longest request timeout either provider accepts.</summary>
-        private static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(30);
+        public static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(30);
 
         /// <summary>A command's result is an acknowledgement: the ledger keeps thousands of them (in a cluster, inside the
         /// World Authority's checkpoint), so a larger result fails the command. Bulk data belongs in records.</summary>
@@ -199,24 +217,6 @@ namespace PluginSdk.Clustering
                         Error = Encoding.UTF8.GetString(body),
                     };
             }
-        }
-
-        /// <summary>A save-wait reply: one byte, Success or NotFound; anything else is unknown.</summary>
-        public static PluginResult DecodeSaved(PluginResult reply)
-        {
-            if (reply.Code != PluginResultCode.Success)
-                return reply;
-            var code =
-                reply.Payload?.Length == 1
-                    ? (PluginResultCode)reply.Payload[0]
-                    : PluginResultCode.Unavailable;
-            return new PluginResult
-            {
-                Code =
-                    code == PluginResultCode.Success || code == PluginResultCode.NotFound
-                        ? code
-                        : PluginResultCode.Unavailable,
-            };
         }
 
         public static string Fingerprint(byte[] payload)
