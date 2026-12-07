@@ -13,7 +13,7 @@ using VRageMath;
 namespace MagnetarMod
 {
     [MySessionComponentDescriptor(MyUpdateOrder.AfterSimulation)]
-    public sealed class PlayerTeleporter : MySessionComponentBase
+    public sealed partial class PlayerTeleporter : MySessionComponentBase
     {
         private const string Subtype = "MagnetarMod_PlayerTeleporter";
         private const string ConfigFile = "TeleporterRoutes.xml";
@@ -23,19 +23,23 @@ namespace MagnetarMod
         public const long CompletedMessage = 0x4D47545000000001;
         public const long DeparturePolicyMessage = 0x4D47545000000002;
         public const long DeparturePolicyProbe = 0x4D47545000000003;
+        public const long LobbyRespawnMessage = 0x4D47545000000004;
         // Metres along the block's local Up, relative to the large-grid cell centre.
         private const double Deck = -0.946;
         private readonly Dictionary<long, Route> routes = new Dictionary<long, Route>();
+        private readonly HashSet<long> arrivals = new HashSet<long>();
         private readonly List<IMyPlayer> players = new List<IMyPlayer>();
         private readonly Dictionary<long, Boarding> boarding = new Dictionary<long, Boarding>();
         private readonly List<Arrival> pending = new List<Arrival>();
         private long frame;
         private long nextTicket;
+        private bool routesLoaded;
 
         private sealed class Boarding
         {
             public IMyCharacter Character;
             public IMyFunctionalBlock Pad;
+            public long Destination;
             // Zero means this visit cannot start another trip until the player leaves.
             public long DepartureFrame;
             public long Ticket;
@@ -67,6 +71,8 @@ namespace MagnetarMod
         public override void BeforeStart()
         {
             MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(DepartureChannel, ReceiveDeparture);
+            MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(LinkCommandChannel, ReceiveLinkCommand);
+            MyAPIGateway.Utilities.MessageEnteredSender += OnLinkCommandEntered;
             if (!MyAPIGateway.Multiplayer.IsServer)
                 return;
             MyAPIGateway.Utilities.RegisterMessageHandler(DeparturePolicyProbe, AnswerPolicyProbe);
@@ -86,12 +92,15 @@ namespace MagnetarMod
                         if (route.From == 0 || route.To == 0 || route.From == route.To)
                             throw new InvalidOperationException("Routes must link two different pad entity IDs.");
                         routes.Add(route.From, route);
+                        arrivals.Add(route.To);
                     }
+                    routesLoaded = true;
                 }
             }
             catch (Exception e)
             {
                 routes.Clear();
+                arrivals.Clear();
                 MyLog.Default.WriteLine("[MagnetarMod] Teleporter routes disabled: " + e.Message);
             }
             MyVisualScriptLogicProvider.PlayerDisconnected += Disconnected;
@@ -102,6 +111,8 @@ namespace MagnetarMod
             if (MyAPIGateway.Multiplayer == null)
                 return;
             MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(DepartureChannel, ReceiveDeparture);
+            MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(LinkCommandChannel, ReceiveLinkCommand);
+            MyAPIGateway.Utilities.MessageEnteredSender -= OnLinkCommandEntered;
             if (MyAPIGateway.Multiplayer.IsServer)
             {
                 MyVisualScriptLogicProvider.PlayerDisconnected -= Disconnected;
@@ -119,6 +130,8 @@ namespace MagnetarMod
         {
             boarding.Remove(identity);
             pending.RemoveAll(a => a.Identity == identity);
+            selections.Remove(identity);
+            lastLinkCommand.Remove(identity);
         }
 
         public override void UpdateAfterSimulation()
@@ -191,8 +204,11 @@ namespace MagnetarMod
             if (!scan || !Grounded(player.Character))
                 return;
             visit.Pad = FindPad(feet);
-            if (visit.Pad == null || !MayDepart(player) || Destination(player, visit.Pad) == null)
+            IMyFunctionalBlock destination;
+            if (visit.Pad == null || !MayDepart(player)
+                || !TryDeparture(player, visit.Pad, null, out destination))
                 return;
+            visit.Destination = destination?.EntityId ?? 0;
             visit.DepartureFrame = frame + BoardingSeconds * TicksPerSecond;
             Countdown(player, visit);
         }
@@ -203,7 +219,9 @@ namespace MagnetarMod
             if (remaining > 0)
             {
                 if (remaining % TicksPerSecond == 0)
-                    Tell(player, "Teleport in " + remaining / TicksPerSecond + " s. Step off to cancel.", 1000);
+                    Tell(player, visit.Destination == 0
+                        ? "Leave lobby in " + remaining / TicksPerSecond + " s. Your character will die. Step off to cancel."
+                        : "Teleport in " + remaining / TicksPerSecond + " s. Step off to cancel.", 1000);
                 return;
             }
 
@@ -266,9 +284,13 @@ namespace MagnetarMod
             visit.DepartureFrame = 0;
             if (!MayDepart(player))
                 return;
-            var destination = Destination(player, visit.Pad);
+            IMyFunctionalBlock destination;
+            if (!TryDeparture(player, visit.Pad, visit.Destination, out destination))
+                return;
             if (destination != null)
                 Transfer(player, visit, destination);
+            else
+                Tell(player, "Leaving lobby. Waiting for departure confirmation.");
         }
 
         private static bool MayDepart(IMyPlayer player)
@@ -332,25 +354,54 @@ namespace MagnetarMod
             return player != null && player.SteamUserId == sender ? player : null;
         }
 
-        private IMyFunctionalBlock Destination(IMyPlayer player, IMyFunctionalBlock source)
+        private bool TryDeparture(IMyPlayer player, IMyFunctionalBlock source, long? boardedDestination,
+            out IMyFunctionalBlock destination)
         {
+            destination = null;
             Route route;
+            bool linksReady = true;
             if (!source.IsWorking || !source.HasPlayerAccess(player.IdentityId))
+            {
                 Tell(player, "Source pad unavailable or access denied.");
-            else if (!routes.TryGetValue(source.EntityId, out route))
+                return false;
+            }
+            if (!routes.TryGetValue(source.EntityId, out route) && routesLoaded)
+            {
+                var target = ManagedTarget(source.EntityId, out linksReady);
+                if (target != 0 && linksReady)
+                    route = new Route { From = source.EntityId, To = target };
+            }
+            if (!linksReady || (boardedDestination.HasValue && boardedDestination.Value != (route?.To ?? 0)))
+            {
+                Tell(player, "Teleporter route unavailable or changed. Step off and board again.");
+                return false;
+            }
+            if (route == null)
+            {
+                if (routesLoaded && !arrivals.Contains(source.EntityId))
+                {
+                    bool accepted = false;
+                    MyAPIGateway.Utilities.SendModMessage(LobbyRespawnMessage,
+                        new MyTuple<ulong, long, bool, Action>(player.SteamUserId, source.EntityId,
+                            boardedDestination.HasValue, () => accepted = true));
+                    if (accepted)
+                        return true;
+                }
                 Tell(player, "No route configured for pad " + source.EntityId + ".");
+            }
             else if (route.AdminOnly && player.PromoteLevel < MyPromoteLevel.Admin)
                 Tell(player, "This teleporter route requires an administrator.");
             else
             {
-                IMyEntity entity;
-                MyAPIGateway.Entities.TryGetEntityById(route.To, out entity);
-                var destination = Pad(entity);
-                if (destination != null && destination.IsWorking && destination.HasPlayerAccess(player.IdentityId))
-                    return destination;
+                var target = FindPadById(route.To);
+                if (target != null && target.IsWorking && target.HasPlayerAccess(player.IdentityId))
+                {
+                    destination = target;
+                    return true;
+                }
                 Tell(player, "Destination pad unavailable or access denied.");
             }
-            return null;
+            return false;
         }
 
         private void Transfer(IMyPlayer player, Boarding visit, IMyFunctionalBlock destination)
