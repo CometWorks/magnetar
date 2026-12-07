@@ -140,7 +140,8 @@ public sealed class PrebuiltProvenanceTests : IDisposable
     {
         Manifest("  <AssemblySha256 xmlns=\"urn:example\">" + sha256 + "</AssemblySha256>\n");
 
-        Assert.Throws<InvalidDataException>(Verify);
+        var error = Assert.Throws<InvalidDataException>(Verify);
+        Assert.Contains("misspelt", error.Message);
     }
 
     [Theory]
@@ -178,9 +179,10 @@ public sealed class PrebuiltProvenanceTests : IDisposable
             Path.ChangeExtension(trailing, ".xml")
         );
 
-        Assert.Throws<InvalidDataException>(() =>
+        var error = Assert.Throws<InvalidDataException>(() =>
             PrebuiltProvenance.Verify("example-", Path.ChangeExtension(trailing, ".xml"), trailing)
         );
+        Assert.Contains("starts and ends with a letter or digit", error.Message);
     }
 
     // The export path itself: Pulsar's loader reads the manifest, preparation reads and writes

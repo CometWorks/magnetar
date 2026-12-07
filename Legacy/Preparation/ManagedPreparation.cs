@@ -62,12 +62,13 @@ internal static class ManagedPreparation
                 throw new InvalidDataException(
                     "Cluster role plugins belong to the cluster runtime package: " + id
                 );
-            CheckLocal(
-                data,
-                manager.Profiles.Current,
-                corePlugins,
-                Path.Combine(manager.PulsarDir, "Local")
-            );
+            if (data is LocalPlugin local)
+                CheckLocal(
+                    local,
+                    manager.Profiles.Current,
+                    corePlugins,
+                    Path.Combine(manager.PulsarDir, "Local")
+                );
             selected.Add(id, data);
             foreach (string dependency in data.DependencyIds ?? [])
                 Add(dependency);
@@ -190,10 +191,11 @@ internal static class ManagedPreparation
                     Console.WriteLine(
                         "Prebuilt plugin " + data.Id + " from " + bin + ": SHA-256 " + pinned
                     );
+                    // A prebuilt plugin's folder may ship any source-metadata.xml; write the pinned one.
+                    File.Delete(Path.Combine(bundle, "source-metadata.xml"));
                 }
-                // A prebuilt plugin's folder may ship any source-metadata.xml; write the pinned one.
                 string sourceMetadata = Path.Combine(bundle, "source-metadata.xml");
-                if (pinned != null || !File.Exists(sourceMetadata))
+                if (!File.Exists(sourceMetadata))
                     WriteMetadata(metadata, pinned, sourceMetadata);
                 var assets = new List<PluginAsset>();
                 foreach (
@@ -238,7 +240,7 @@ internal static class ManagedPreparation
                     {
                         id = data.Id,
                         repository = pinned == null ? metadata.RepoId : null,
-                        commit = pinned == null ? metadata.Commit : null,
+                        commit = metadata.Commit,
                         source = data switch
                         {
                             LocalPlugin when pinned != null => "prebuilt",
@@ -307,33 +309,32 @@ internal static class ManagedPreparation
     /// folder would carry other plugins to every host. Runs before any plugin assembly loads.
     /// </summary>
     internal static void CheckLocal(
-        PluginData data,
+        LocalPlugin local,
         Profile profile,
         string[] corePlugins,
         string localRoot
     )
     {
-        if (data is not LocalPlugin local)
-            return;
-        // Pulsar prefers a local plugin over any other with its ID.
+        // Pulsar prefers a local plugin over a hub plugin with the same ID, so a hub plugin the
+        // profile selects, or one Magnetar adds, could be replaced by a local DLL.
         if (
-            !profile.Local.Contains(data.Id)
-            || profile.GitHub.Any(config => config.Id == data.Id)
-            || profile.DevFolder.Any(config => config.Id == data.Id)
-            || corePlugins.Contains(data.Id)
-            || data.Id == "direct-transport"
+            !profile.Local.Contains(local.Id)
+            || profile.GitHub.Any(config => config.Id == local.Id)
+            || profile.DevFolder.Any(config => config.Id == local.Id)
+            || corePlugins.Contains(local.Id)
+            || local.Id == "direct-transport"
         )
             throw new InvalidDataException(
                 "Local plugin "
-                    + data.Id
+                    + local.Id
                     + " at "
                     + local.Dll
-                    + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list and is not the ID of a core, hub or dev folder plugin; otherwise remove the DLL."
+                    + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list, not in its GitHub or DevFolder lists, and not a core plugin's; otherwise remove the DLL."
             );
         string folder = Path.GetDirectoryName(Path.GetFullPath(local.Dll));
         if (!Tools.PathsEqual(Path.GetDirectoryName(folder), localRoot))
             throw new InvalidDataException(
-                "Local plugin " + data.Id + " needs its own folder directly in Local: " + local.Dll
+                "Local plugin " + local.Id + " needs its own folder directly in Local: " + local.Dll
             );
         // Pulsar finds plugins in nested folders too, so a nested one would load on every host.
         string nested = Directory
@@ -344,7 +345,7 @@ internal static class ManagedPreparation
             );
         if (nested != null)
             throw new InvalidDataException(
-                "Local plugin " + data.Id + " holds another plugin in a nested folder: " + nested
+                "Local plugin " + local.Id + " holds another plugin in a nested folder: " + nested
             );
     }
 
@@ -357,11 +358,11 @@ internal static class ManagedPreparation
             new XmlSerializer(typeof(PluginData)).Serialize(file, metadata);
             return;
         }
-        // Pulsar writes a RepoId even when the manifest has none: it falls back to the ID.
         var document = new XDocument();
         using (var writer = document.CreateWriter())
             new XmlSerializer(typeof(PluginData)).Serialize(writer, metadata);
-        document.Root.Elements().Where(e => e.Name == "RepoId" || e.Name == "Commit").Remove();
+        // RepoId falls back to the ID; Verify already refused a Commit.
+        document.Root.Element("RepoId")?.Remove();
         document.Root.Add(new XElement(PrebuiltProvenance.Element, pinned));
         document.Save(path);
     }
@@ -415,9 +416,9 @@ internal static class ManagedPreparation
             );
             RefuseLink(local.Dll);
             // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
-            // Its ID is the manifest's, as Pulsar read it, and names its folder and DLL.
+            // Its ID must still be the one Pulsar read, which names its folder and DLL.
             pinned = PrebuiltProvenance.Verify(data.Id, path, local.Dll);
-            if (pinned != null)
+            if (pinned != null && metadata.Id == data.Id)
                 return metadata;
         }
         else if (data is LocalFolderPlugin folder)

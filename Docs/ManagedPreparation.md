@@ -78,7 +78,7 @@ next to the DLL. The DLL must be named `plugin.dll` or match its directory name
 metadata's ID is the profile's `Local` entry. Local provenance is the supplied metadata's assertion; preparation
 does not reconstruct or attest the original local build.
 
-Pulsar prefers a local plugin over any other plugin with the same ID, and finds local
+Pulsar prefers a local plugin over a hub plugin with the same ID, and finds local
 plugins in nested folders too. Since Magnetar 2.4.3.16, preparation therefore exports a
 local plugin only when its ID is in the profile's `Local` list and not in its `GitHub`
 or `DevFolder` lists, and is not a core plugin or `direct-transport`. Its folder must
@@ -109,9 +109,10 @@ The element appears once, as a child of `PluginData` with no namespace, and hold
 the SHA-256 of the plugin's DLL as 64 hexadecimal characters. Case and surrounding
 whitespace don't matter; `sha256sum example.dll` prints it. A prebuilt plugin's DLL
 must be `Local/<id>/<id>.dll`, and its ID must start and end with a letter or digit.
-Its manifest must not also have a `RepoId` or `Commit`, and an element whose name
-contains `sha256` but isn't exactly `AssemblySha256` is refused as a misspelt pin.
-Preparation refuses a DLL behind a symbolic link, hashes the DLL before loading it,
+Its manifest must not also have a `RepoId` or `Commit`. Any local plugin's manifest
+with an element whose name contains `sha256` but isn't exactly `AssemblySha256` is
+refused as a misspelt pin. Preparation refuses a local plugin's DLL behind a symbolic
+link. It hashes a prebuilt DLL before loading it,
 refuses the export if the hash differs, and checks the exported copy again. It logs
 the plugin's ID, folder and hash.
 
