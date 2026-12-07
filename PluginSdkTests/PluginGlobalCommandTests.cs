@@ -159,6 +159,14 @@ namespace PluginSdk.Tests
                 PluginCluster.Unregister(older);
 
                 Assert.True(PluginCluster.Register(provider));
+                // The SDK owns global: topics, and a failed registration leaves no handler behind.
+                Assert.Throws<ArgumentException>(() =>
+                    client.RegisterHandler("global:grant", message => null)
+                );
+                using (provider.RegisterHandler(Id, "global:grant", message => null))
+                    Assert.ThrowsAny<ArgumentException>(() =>
+                        client.RegisterGlobalCommand("grant", payload => payload)
+                    );
                 var command = client.RegisterGlobalCommand("grant", payload => payload);
                 async Task<PluginResultCode> Wait(
                     Action<TaskCompletionSource<PluginResultCode>> save
@@ -186,6 +194,15 @@ namespace PluginSdk.Tests
                     PluginResultCode.Unavailable, // outside the contract: unknown
                     await Wait(save => save.SetResult(PluginResultCode.Capacity))
                 );
+                // The caller's timeout reaches the World Authority, which stops waiting then, not after 30 s.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var abandoned = await client.UntilGlobalCommandSavedAsync(
+                    "grant",
+                    id,
+                    TimeSpan.FromMilliseconds(50)
+                );
+                Assert.Equal(PluginResultCode.Unavailable, abandoned.Code);
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
                 command.Dispose(); // removes the save wait with the command
                 Assert.Equal(
                     PluginResultCode.Unsupported,
@@ -222,12 +239,14 @@ namespace PluginSdk.Tests
             public Task<PluginResultCode> UntilSavedAsync(
                 string plugin,
                 string command,
-                Guid operationId
+                Guid operationId,
+                CancellationToken cancellationToken
             )
             {
                 Waited = (plugin, command, operationId);
-                Saved = new TaskCompletionSource<PluginResultCode>();
-                return Saved.Task;
+                var saved = Saved = new TaskCompletionSource<PluginResultCode>();
+                cancellationToken.Register(() => saved.TrySetCanceled());
+                return saved.Task;
             }
         }
 

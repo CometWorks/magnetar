@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PluginSdk.Clustering
@@ -47,14 +48,20 @@ namespace PluginSdk.Clustering
         /// <summary>
         /// World Authority, game thread. Looks the entry up by (plugin, command, operation id), independently of any
         /// earlier <see cref="IPluginGlobalCommandLedger.Execute"/> call in this process. Completes with Success once a
-        /// recoverable global save holds that entry, and with it the world changes its handler made; at once if one
-        /// already does. Completes with NotFound when the ledger holds no such entry. Ask for that save rather than
-        /// wait for the periodic one; concurrent waits can share one save. Until it completes, the wait holds one of
-        /// the World Authority's in-flight request slots. Fault the task when this World Authority can no longer get
-        /// the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only with Success
-        /// or NotFound, on any thread.
+        /// recoverable global save holds that entry, and with it the World Authority checkpoint its handler changed; at
+        /// once if one already does. Completes with NotFound when the ledger holds no such entry now. Ask for that save
+        /// rather than wait for the periodic one; concurrent waits can share one save. Until it completes, the wait
+        /// holds one of the World Authority's in-flight request slots. Fault the task when this World Authority can no
+        /// longer get the save (fenced, shutting down or unable to save): the caller sees Unavailable. Complete only
+        /// with Success or NotFound, on any thread. <paramref name="cancellationToken"/> fires when the caller's
+        /// timeout has passed: stop waiting, release what the wait holds, and cancel or fault the task.
         /// </summary>
-        Task<PluginResultCode> UntilSavedAsync(string plugin, string command, Guid operationId);
+        Task<PluginResultCode> UntilSavedAsync(
+            string plugin,
+            string command,
+            Guid operationId,
+            CancellationToken cancellationToken
+        );
     }
 
     internal static class PluginGlobalCommands
@@ -65,7 +72,61 @@ namespace PluginSdk.Clustering
         /// The reserved topic the SDK serves on the World Authority for the save wait of a command: as long as
         /// <see cref="Topic"/>, and outside its namespace, so it fits every command name and matches none.
         /// </summary>
-        public static string SavedTopic(string command) => "global:" + command;
+        public static string SavedTopic(string command) => SavedTopicPrefix + command;
+
+        public const string SavedTopicPrefix = "global:";
+
+        /// <summary>A save-wait request carries the caller's timeout: milliseconds, 4 bytes little-endian.</summary>
+        public static byte[] SavedRequest(TimeSpan timeout)
+        {
+            int ms = (int)
+                Math.Min(
+                    Math.Ceiling(Math.Max(timeout.TotalMilliseconds, 0)),
+                    MaxWait.TotalMilliseconds
+                );
+            return new[] { (byte)ms, (byte)(ms >> 8), (byte)(ms >> 16), (byte)(ms >> 24) };
+        }
+
+        /// <summary>The caller's timeout from a save-wait request, or the longest one when it is missing.</summary>
+        public static TimeSpan SavedTimeout(byte[] request)
+        {
+            int ms =
+                request?.Length == 4
+                    ? request[0] | request[1] << 8 | request[2] << 16 | request[3] << 24
+                    : 0;
+            return ms > 0 && ms < MaxWait.TotalMilliseconds
+                ? TimeSpan.FromMilliseconds(ms)
+                : MaxWait;
+        }
+
+        /// <summary>
+        /// The World Authority side of a save wait: until the caller's timeout, then it stops waiting so the wait frees
+        /// its request slot. Replies with one byte, the ledger's answer.
+        /// </summary>
+        public static Func<PluginMessage, Task<byte[]>> SavedHandler(
+            IPluginDurableGlobalCommandLedger ledger,
+            string plugin,
+            string command
+        ) =>
+            async message =>
+            {
+                using (var deadline = new CancellationTokenSource(SavedTimeout(message.Payload)))
+                    return new[]
+                    {
+                        (byte)
+                            await ledger
+                                .UntilSavedAsync(
+                                    plugin,
+                                    command,
+                                    message.OperationId,
+                                    deadline.Token
+                                )
+                                .ConfigureAwait(false),
+                    };
+            };
+
+        /// <summary>The longest request timeout either provider accepts.</summary>
+        private static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(30);
 
         /// <summary>A command's result is an acknowledgement: the ledger keeps thousands of them (in a cluster, inside the
         /// World Authority's checkpoint), so a larger result fails the command. Bulk data belongs in records.</summary>
@@ -230,7 +291,8 @@ namespace PluginSdk.Clustering
         public Task<PluginResultCode> UntilSavedAsync(
             string plugin,
             string command,
-            Guid operationId
+            Guid operationId,
+            CancellationToken cancellationToken
         )
         {
             lock (sync)

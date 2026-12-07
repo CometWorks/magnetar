@@ -497,11 +497,13 @@ namespace PluginSdk.Clustering
         /// <summary>
         /// Wait until the outcome of <paramref name="command"/> for <paramref name="operationId"/> is in a global save
         /// that survives a World Authority crash. Success: it is. NotFound: the World Authority's ledger has no such
-        /// entry (it never ran there, a WA crash lost it, or it aged out of the ledger): run the command again with the
-        /// same id. Unavailable, Timeout, Fenced, Capacity: unknown; wait again, or run the command again with the same
-        /// id. Unsupported: this cluster build cannot tell, or the command is not registered on the World Authority.
-        /// Invalid: a bad command name or argument. Plain server: Success at once for an outcome it remembers, saved or
-        /// not (no event says a world save was written).
+        /// entry now (it never ran there, a WA crash lost it, it aged out, or the wait overtook the command); running
+        /// it again with the same id is safe only within seconds, so a handler retried later must be idempotent by its
+        /// own state. Unavailable, Timeout, Fenced, Capacity: unknown; wait again, or run the command again with the
+        /// same id. Unsupported: this cluster build has no save wait (see <c>cluster.global-save</c> in the handbook),
+        /// or the command is not registered on the World Authority. Invalid: a bad command name, or a timeout outside
+        /// (0, 30 s]. Plain server: Success at once for an outcome it remembers, saved or not (no event says a world
+        /// save was written).
         /// </summary>
         public async Task<PluginResult> UntilGlobalCommandSavedAsync(
             string command,
@@ -510,15 +512,13 @@ namespace PluginSdk.Clustering
             CancellationToken cancellationToken = default
         )
         {
-            if (
-                string.IsNullOrEmpty(command)
-                || !PluginRecordStore.ValidName(PluginGlobalCommands.SavedTopic(command))
-            )
+            string topic = PluginGlobalCommands.SavedTopic(command);
+            if (string.IsNullOrEmpty(command) || !PluginRecordStore.ValidName(topic))
                 return PluginResult.Failure(PluginResultCode.Invalid);
             var reply = await RequestAsync(
                     new PluginTarget { Kind = PluginTargetKind.WorldAuthority },
-                    PluginGlobalCommands.SavedTopic(command),
-                    null,
+                    topic,
+                    PluginGlobalCommands.SavedRequest(timeout),
                     operationId,
                     timeout,
                     cancellationToken
@@ -573,18 +573,20 @@ namespace PluginSdk.Clustering
             );
             if (!(ledger is IPluginDurableGlobalCommandLedger durable))
                 return served;
-            var saved = provider.RegisterHandler(
-                plugin,
-                PluginGlobalCommands.SavedTopic(command),
-                async message =>
-                    new[]
-                    {
-                        (byte)
-                            await durable
-                                .UntilSavedAsync(plugin, command, message.OperationId)
-                                .ConfigureAwait(false),
-                    }
-            );
+            IDisposable saved;
+            try
+            {
+                saved = provider.RegisterHandler(
+                    plugin,
+                    PluginGlobalCommands.SavedTopic(command),
+                    PluginGlobalCommands.SavedHandler(durable, plugin, command)
+                );
+            }
+            catch
+            {
+                served.Dispose();
+                throw;
+            }
             return new PluginHandlers.Registration(() =>
             {
                 served.Dispose();
@@ -653,14 +655,21 @@ namespace PluginSdk.Clustering
                 : PluginGridHandover.NoRegistration.Instance;
         }
 
-        public IDisposable RegisterHandler(
-            string topic,
-            Func<PluginMessage, Task<byte[]>> handler
-        ) =>
-            (
+        public IDisposable RegisterHandler(string topic, Func<PluginMessage, Task<byte[]>> handler)
+        {
+            if (
+                topic?.StartsWith(PluginGlobalCommands.SavedTopicPrefix, StringComparison.Ordinal)
+                == true
+            )
+                throw new ArgumentException(
+                    "Topics starting \"global:\" are reserved.",
+                    nameof(topic)
+                );
+            return (
                 PluginCluster.Current
                 ?? throw new InvalidOperationException("Plugin services are unavailable.")
             ).RegisterHandler(PluginId, topic, handler);
+        }
 
         private static async Task<PluginResult> Protected(Func<Task<PluginResult>> action)
         {

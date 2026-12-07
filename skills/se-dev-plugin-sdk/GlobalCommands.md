@@ -46,10 +46,12 @@ switch (result.Code)
 
 ## Durability
 
-The World Authority keeps the ledger, and the world changes a handler made (a bank balance, an inventory),
-in memory until its next periodic global save. They are not journaled on the way. The answer comes as soon
-as the handler returns, so a WA crash before that save rolls the outcome back after the caller has it: a
-retry with the same id runs the command again.
+The World Authority keeps the ledger, and the changes a handler made to the WA's world (a player's credits,
+an inventory), in memory until its next periodic global save. They are not journaled on the way. The answer
+comes as soon as the handler returns, so a WA crash before that save rolls the outcome back after the caller
+has it: a retry with the same id runs the command again. A global save holds the WA checkpoint and the
+cluster's own records only; a plugin's own files, SharedStore writes and messages the handler sent are
+durable, or not, on their own terms.
 
 So a caller gets two signals. Act on the answer for anything a rollback can't hurt (show a message, update
 a cache), then wait for the save before anything that must not be lost, such as taking the player's items:
@@ -65,28 +67,34 @@ var saved = await cluster.UntilGlobalCommandSavedAsync(
 switch (saved.Code)
 {
     case PluginResultCode.Success:  TakeItems(claim); break;   // a WA crash can no longer undo the reward
-    case PluginResultCode.NotFound: /* lost or aged out: run "reward" again, same id */ break;
+    case PluginResultCode.NotFound: /* no entry now: see below */ break;
     default:                        /* unknown: wait again, or run "reward" again, same id */ break;
 }
 ```
 
 - **Success:** a recoverable global save holds the outcome. The WA asks for that save at once and concurrent
   waits share it, so the wait is about one save (seconds), not the save interval.
-- **NotFound:** the WA's ledger has no entry for this command and id. It never ran there, a WA crash lost
-  it, or it aged out of the ledger window. Run the command again with the same id; as for any retry of
-  `ExecuteGlobalAsync`, one that aged out runs again, so wait soon after the answer.
+- **NotFound:** the WA's ledger has no entry for this command and id now. It never ran there, a WA crash
+  lost it, it aged out (the ledger keeps the 4096 latest operations of the whole cluster, which can be
+  minutes), or the wait overtook an `ExecuteGlobalAsync` still in flight. Running the command again with the
+  same id is safe only within seconds of its answer; a handler that may be retried later must be idempotent
+  by its own state (for example, check whether the claim was already paid).
 - **Unavailable, Timeout, Fenced, Capacity:** unknown. Wait again, or run the command again with the same id.
-- **Unsupported:** this cluster build cannot tell, or the command is not registered on the WA. **Invalid:** a
-  bad command name or argument.
+- **Unsupported:** this cluster build has no save wait, or the command is not registered on the WA. On such
+  a build, `ExecuteGlobalAsync("cluster.global-save", null, Guid.NewGuid(), timeout)` after the answer
+  succeeds once a recoverable save holds everything the WA did before it; on a plain server it answers
+  `Unsupported` too.
+- **Invalid:** a bad command name, or a timeout outside (0, 30 s].
 - A waiting call holds one of the WA's in-flight request slots, so many waits during a slow save can make
   other requests answer `Capacity` (retry).
 - New in PluginSdk contract 1.4 (Magnetar after v2.4.3.15). A plugin that must still build against an older
   Magnetar guards the call with `#if PLUGIN_SDK_1_4` (see [Platform.md](Platform.md)).
 
 **For cluster providers:** the wait is a request to the World Authority on the reserved topic
-`global:<command>` (empty payload, the command's operation id), which the SDK serves there by calling
-`IPluginDurableGlobalCommandLedger.UntilSavedAsync`. Implement that interface on the ledger; its XML doc is
-the contract. Without it the wait answers `Unsupported`.
+`global:<command>` (the command's operation id; payload: the caller's timeout in milliseconds, 4 bytes
+little-endian), which the SDK serves there by calling `IPluginDurableGlobalCommandLedger.UntilSavedAsync`
+with a token that fires when that timeout has passed. Implement that interface on the ledger; its XML doc is
+the contract. Without it the wait answers `Unsupported`. Plugins can't register `global:` topics.
 
 ## Plain dedicated server
 
