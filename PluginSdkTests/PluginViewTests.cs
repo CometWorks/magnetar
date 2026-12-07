@@ -258,6 +258,11 @@ namespace PluginSdk.Tests
             var invalid = await client.LocatePointAsync(new Vector3D(double.NaN, 0, 0));
             Assert.Equal(PluginResultCode.Invalid, invalid.Code);
             Assert.Equal(PluginPointCoverage.Unknown, invalid.Coverage);
+            foreach (double radius in new[] { -1, double.NaN, double.PositiveInfinity })
+                Assert.Equal(
+                    PluginResultCode.Invalid,
+                    (await client.LocatePointAsync(Vector3D.Zero, radius)).Code
+                );
             string root = Path.Combine(Path.GetTempPath(), "plugin-store-" + Guid.NewGuid());
             try
             {
@@ -323,8 +328,10 @@ namespace PluginSdk.Tests
                 Assert.True(PluginCluster.Register(locate));
                 try
                 {
-                    var online = await client.LocatePointAsync(position);
+                    var online = await client.LocatePointAsync(position, 250);
+                    Assert.Equal(Id, locate.Plugin);
                     Assert.Equal(position, locate.Asked);
+                    Assert.Equal(250, locate.Radius);
                     Assert.Equal("node-2", online.Node);
                     Assert.Equal(PluginTargetKind.Partition, online.Target.Kind);
                     Assert.Equal(7UL, online.Target.Partition);
@@ -335,6 +342,15 @@ namespace PluginSdk.Tests
                         Partition = 8,
                     };
                     Assert.Null((await client.LocatePointAsync(position)).Target);
+                    locate.Answer = new PluginPointPlacement { Code = PluginResultCode.Success };
+                    var unanswered = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Unavailable, unanswered.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, unanswered.Coverage);
+                    locate.Answer = PluginPointPlacement.Failure(PluginResultCode.Capacity);
+                    Assert.Equal(
+                        PluginResultCode.Capacity,
+                        (await client.LocatePointAsync(position)).Code
+                    );
                     locate.Answer = null;
                     Assert.Equal(
                         PluginResultCode.Unavailable,
@@ -422,14 +438,20 @@ namespace PluginSdk.Tests
         {
             public PluginPointPlacement Answer;
             public Exception Fail;
+            public string Plugin;
             public Vector3D Asked;
+            public double Radius;
 
             public Task<PluginPointPlacement> LocatePointAsync(
+                string plugin,
                 Vector3D position,
+                double radius,
                 CancellationToken cancellationToken
             )
             {
+                Plugin = plugin;
                 Asked = position;
+                Radius = radius;
                 if (Fail != null)
                     throw Fail;
                 return Task.FromResult(Answer);

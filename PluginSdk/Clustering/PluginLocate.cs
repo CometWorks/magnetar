@@ -11,7 +11,7 @@ namespace PluginSdk.Clustering
         /// <summary>No answer: the lookup failed (see <see cref="PluginPointPlacement.Code"/>).</summary>
         Unknown,
 
-        /// <summary>No partition covers it: empty space, where any node may act.</summary>
+        /// <summary>No partition is known to cover it: a regular node (not the World Authority) may act there.</summary>
         None,
 
         /// <summary>An online partition covers it: its owner node simulates the space around the point.</summary>
@@ -25,7 +25,8 @@ namespace PluginSdk.Clustering
     public sealed class PluginPointPlacement
     {
         /// <summary>Success when the lookup answered, covered or not; otherwise why it could not (Unavailable,
-        /// Unsupported, Timeout, Invalid for a non-finite position), Coverage is Unknown and the rest is empty.</summary>
+        /// Unsupported, Timeout, Fenced, Capacity, Invalid for a non-finite position or a negative radius),
+        /// Coverage is Unknown and the rest is empty.</summary>
         public PluginResultCode Code { get; set; }
         public PluginPointCoverage Coverage { get; set; }
 
@@ -47,14 +48,17 @@ namespace PluginSdk.Clustering
     }
 
     /// <summary>
-    /// Optional provider capability: which partition covers a point in space. A provider without it answers
-    /// <see cref="PluginResultCode.Unsupported"/>. The provider defines a partition's extent, and may ask a
-    /// remote service (the cluster's partition registry), hence asynchronous.
+    /// Optional provider capability: which partition covers a sphere in space, for <paramref name="plugin"/>.
+    /// A provider without it answers <see cref="PluginResultCode.Unsupported"/>. The provider defines a
+    /// partition's extent, and may ask a remote service (the cluster's partition registry), hence asynchronous.
+    /// The position is finite and the radius finite and not negative.
     /// </summary>
     public interface IPluginClusterLocateProvider
     {
         Task<PluginPointPlacement> LocatePointAsync(
+            string plugin,
             Vector3D position,
+            double radius,
             CancellationToken cancellationToken
         );
     }

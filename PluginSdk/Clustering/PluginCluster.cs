@@ -389,21 +389,39 @@ namespace PluginSdk.Clustering
             );
 
         /// <summary>
-        /// Which partition covers <paramref name="position"/> (world coordinates), as the cluster last saw its
+        /// Which partition covers the sphere of <paramref name="radius"/> around <paramref name="position"/>
+        /// (world coordinates; pass a grid's bounding radius, or 0 for a point), as the cluster last saw its
         /// partitions: Online with a <see cref="PluginPointPlacement.Target"/> for <see cref="RequestAsync"/>,
-        /// Offline, or None for empty space, where any node may act. Plain server: Online on this process.
+        /// Offline, or None when no partition is known to cover it. Plain server: Online on this process.
         /// Unsupported when this cluster build has no lookup. Any thread.
         /// </summary>
         public Task<PluginPointPlacement> LocatePointAsync(
             Vector3D position,
+            double radius = 0,
             CancellationToken cancellationToken = default
         )
         {
-            if (!position.IsValid())
+            if (
+                !position.IsValid()
+                || radius < 0
+                || double.IsNaN(radius)
+                || double.IsInfinity(radius)
+            )
                 return Task.FromResult(PluginPointPlacement.Failure(PluginResultCode.Invalid));
             if (PluginCluster.Current is IPluginClusterLocateProvider provider)
                 return Protected(
-                    () => provider.LocatePointAsync(position, cancellationToken),
+                    async () =>
+                    {
+                        var placement = await provider
+                            .LocatePointAsync(PluginId, position, radius, cancellationToken)
+                            .ConfigureAwait(false);
+                        // An answer must say what covers the point; Success without one is no answer.
+                        return
+                            placement?.Code == PluginResultCode.Success
+                            && placement.Coverage == PluginPointCoverage.Unknown
+                            ? PluginPointPlacement.Failure(PluginResultCode.Unavailable)
+                            : placement;
+                    },
                     PluginPointPlacement.Failure
                 );
             return Task.FromResult(

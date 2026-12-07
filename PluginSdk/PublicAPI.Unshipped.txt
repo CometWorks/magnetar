@@ -93,8 +93,8 @@ static PluginSdk.Storage.StoreOp.Commit(PluginSdk.Storage.StoreUpload upload, Pl
 static PluginSdk.Storage.StoreOp.Delete(string key, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 PluginSdk.Clustering.IPluginClusterLocateProvider
-PluginSdk.Clustering.IPluginClusterLocateProvider.LocatePointAsync(VRageMath.Vector3D position, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
-PluginSdk.Clustering.PluginClusterClient.LocatePointAsync(VRageMath.Vector3D position, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
+PluginSdk.Clustering.IPluginClusterLocateProvider.LocatePointAsync(string plugin, VRageMath.Vector3D position, double radius, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
+PluginSdk.Clustering.PluginClusterClient.LocatePointAsync(VRageMath.Vector3D position, double radius = 0, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
 PluginSdk.Clustering.PluginPointCoverage
 PluginSdk.Clustering.PluginPointCoverage.None = 1 -> PluginSdk.Clustering.PluginPointCoverage
 PluginSdk.Clustering.PluginPointCoverage.Offline = 3 -> PluginSdk.Clustering.PluginPointCoverage

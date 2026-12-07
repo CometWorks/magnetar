@@ -52,19 +52,21 @@ the `Node` from `OnlinePlayers()`; for a known partition, `ResolveOwnerAsync`.
 ## `LocatePointAsync`
 
 To act at a point in space (create a grid, inspect an area), a plugin on a cluster must act on the
-node that simulates that space. `LocatePointAsync` says which partition covers the point and who
-owns it.
+node that simulates that space. `LocatePointAsync(position, radius)` says which partition covers the
+sphere of `radius` around `position` and who owns it. Pass the bounding radius of the grid you will
+create (0 for a point): the cluster groups grids by their spheres, so a large grid near a partition
+belongs to it before its centre is inside.
 
 ```csharp
-var at = await cluster.LocatePointAsync(position);
+var at = await cluster.LocatePointAsync(position, gridRadius);
 if (at.Code != PluginResultCode.Success)
-    return;                                  // Unsupported on an older cluster; Unavailable, Timeout: retry
+    return;                                  // Unsupported on an older cluster; otherwise retry later
 switch (at.Coverage)
 {
     case PluginPointCoverage.Online:         // act on the covering partition's node
         await cluster.RequestAsync(at.Target, "spawn", payload, operationId, TimeSpan.FromSeconds(10));
         break;
-    case PluginPointCoverage.None:           // empty space: any node may create the grid, this one too
+    case PluginPointCoverage.None:           // no partition known there: a regular node may create the grid
         MyAPIGateway.Utilities.InvokeOnGameThread(() => Spawn(position));
         break;
     case PluginPointCoverage.Offline:        // no node simulates it now: retry later or pick another point
@@ -76,21 +78,23 @@ switch (at.Coverage)
 |---|---|---|
 | `Online` | An online partition covers the point. `Partition` and `Node` name it and its owner; `Target` is the partition, ready for `RequestAsync`, which delivers to its owner. | Always: `Node = "standalone"`, `Partition` 0; `Target` reaches this process. |
 | `Offline` | An offline partition covers the point: no node simulates that space now. `Partition` names it; `Target` is null. | Never. |
-| `None` | No partition covers the point. Any node may act there: a grid created in empty space is placed in a partition by the cluster afterwards, like any new grid. | Never. |
+| `None` | No partition is known to cover it. A regular node may create the grid (not the World Authority, which simulates no grids); the cluster places it in a partition afterwards, like any new grid. | Never. |
 | `Unknown` | No answer: `Code` says why. | Only for an `Invalid` position. |
 
 What a caller can rely on:
 
-- **"Covers"** means the point is inside the partition's envelope, the space around its grids that
+- **"Covers"** means the sphere touches the partition's envelope, the space around its grids that
   the cluster simulates together. The exact envelope rule is the cluster provider's: do not
   reimplement it. When envelopes overlap, the answer names one partition.
-- **A snapshot.** The answer is the cluster's last view of its partitions; how fresh it is depends
-  on the cluster provider. It can be stale by the time the plugin acts: partitions move, merge,
+- **A snapshot.** The answer is the cluster's last view of its partitions, up to 15 s old on a
+  cluster, `None` included. It can be stale by the time the plugin acts: partitions move, merge,
   split and go offline. A request to a partition that has gone fails (`Unavailable`); locate
   again. Ownership changes are fine: the request goes to whoever owns the partition when it is sent.
 - **`Code` first.** Anything but `Success` means no answer, and `Coverage` is `Unknown`:
-  `Unsupported` (this cluster build has no lookup), `Unavailable`, `Timeout`, or `Invalid` (a
-  position with a NaN or infinite coordinate). The call never throws.
+  `Unsupported` (this cluster build has no lookup), `Unavailable`, `Timeout`, `Fenced` (this node
+  is not serving), `Capacity` (this plugin's call budget is spent), or `Invalid` (a NaN or infinite
+  coordinate, or a negative radius). The call never throws. `Unavailable` can last minutes on a cluster (a registry restart, no
+  partition report yet): retry with a back-off, not in a tight loop.
 - **Any thread.** It is asynchronous, since the cluster provider may ask a remote service, and need
   not run on the game thread; but the code after the `await` may run off it: touch the world
   through a request handler (which runs on the game thread) or `InvokeOnGameThread`.
