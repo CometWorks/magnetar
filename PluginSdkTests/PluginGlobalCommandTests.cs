@@ -194,13 +194,15 @@ namespace PluginSdk.Tests
                     PluginResultCode.Unavailable, // outside the contract: unknown
                     await Wait(save => save.SetResult(PluginResultCode.Capacity))
                 );
-                // The caller's timeout reaches the World Authority, which stops waiting.
+                // The caller's timeout reaches the World Authority, which stops waiting then, not after 30 s.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 var abandoned = await client.UntilGlobalCommandSavedAsync(
                     "grant",
                     id,
                     TimeSpan.FromMilliseconds(50)
                 );
                 Assert.Equal(PluginResultCode.Unavailable, abandoned.Code);
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
                 command.Dispose(); // removes the save wait with the command
                 Assert.Equal(
                     PluginResultCode.Unsupported,

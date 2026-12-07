@@ -512,14 +512,12 @@ namespace PluginSdk.Clustering
             CancellationToken cancellationToken = default
         )
         {
-            if (
-                string.IsNullOrEmpty(command)
-                || !PluginRecordStore.ValidName(PluginGlobalCommands.SavedTopic(command))
-            )
+            string topic = PluginGlobalCommands.SavedTopic(command);
+            if (string.IsNullOrEmpty(command) || !PluginRecordStore.ValidName(topic))
                 return PluginResult.Failure(PluginResultCode.Invalid);
             var reply = await RequestAsync(
                     new PluginTarget { Kind = PluginTargetKind.WorldAuthority },
-                    PluginGlobalCommands.SavedTopic(command),
+                    topic,
                     PluginGlobalCommands.SavedRequest(timeout),
                     operationId,
                     timeout,
@@ -578,27 +576,7 @@ namespace PluginSdk.Clustering
                 saved = provider.RegisterHandler(
                     plugin,
                     PluginGlobalCommands.SavedTopic(command),
-                    async message =>
-                    {
-                        // Stop waiting once the caller has given up, so the wait frees its request slot.
-                        using (
-                            var deadline = new CancellationTokenSource(
-                                PluginGlobalCommands.SavedTimeout(message.Payload)
-                            )
-                        )
-                            return new[]
-                            {
-                                (byte)
-                                    await durable
-                                        .UntilSavedAsync(
-                                            plugin,
-                                            command,
-                                            message.OperationId,
-                                            deadline.Token
-                                        )
-                                        .ConfigureAwait(false),
-                            };
-                    }
+                    PluginGlobalCommands.SavedHandler(durable, plugin, command)
                 );
             }
             catch

@@ -46,8 +46,8 @@ switch (result.Code)
 
 ## Durability
 
-The World Authority keeps the ledger, and the changes a handler made to the WA's world (a bank balance, an
-inventory), in memory until its next periodic global save. They are not journaled on the way. The answer
+The World Authority keeps the ledger, and the changes a handler made to the WA's world (a player's credits,
+an inventory), in memory until its next periodic global save. They are not journaled on the way. The answer
 comes as soon as the handler returns, so a WA crash before that save rolls the outcome back after the caller
 has it: a retry with the same id runs the command again. A global save holds the WA checkpoint and the
 cluster's own records only; a plugin's own files, SharedStore writes and messages the handler sent are

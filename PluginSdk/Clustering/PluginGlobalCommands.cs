@@ -80,7 +80,10 @@ namespace PluginSdk.Clustering
         public static byte[] SavedRequest(TimeSpan timeout)
         {
             int ms = (int)
-                Math.Min(Math.Max(timeout.TotalMilliseconds, 0), MaxWait.TotalMilliseconds);
+                Math.Min(
+                    Math.Ceiling(Math.Max(timeout.TotalMilliseconds, 0)),
+                    MaxWait.TotalMilliseconds
+                );
             return new[] { (byte)ms, (byte)(ms >> 8), (byte)(ms >> 16), (byte)(ms >> 24) };
         }
 
@@ -95,6 +98,32 @@ namespace PluginSdk.Clustering
                 ? TimeSpan.FromMilliseconds(ms)
                 : MaxWait;
         }
+
+        /// <summary>
+        /// The World Authority side of a save wait: until the caller's timeout, then it stops waiting so the wait frees
+        /// its request slot. Replies with one byte, the ledger's answer.
+        /// </summary>
+        public static Func<PluginMessage, Task<byte[]>> SavedHandler(
+            IPluginDurableGlobalCommandLedger ledger,
+            string plugin,
+            string command
+        ) =>
+            async message =>
+            {
+                using (var deadline = new CancellationTokenSource(SavedTimeout(message.Payload)))
+                    return new[]
+                    {
+                        (byte)
+                            await ledger
+                                .UntilSavedAsync(
+                                    plugin,
+                                    command,
+                                    message.OperationId,
+                                    deadline.Token
+                                )
+                                .ConfigureAwait(false),
+                    };
+            };
 
         /// <summary>The longest request timeout either provider accepts.</summary>
         private static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(30);
