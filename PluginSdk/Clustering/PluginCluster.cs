@@ -415,11 +415,12 @@ namespace PluginSdk.Clustering
                         var placement = await provider
                             .LocatePointAsync(PluginId, position, radius, cancellationToken)
                             .ConfigureAwait(false);
-                        // An answer must say what covers the point; Success without one is no answer.
-                        return
-                            placement?.Code == PluginResultCode.Success
-                            && placement.Coverage == PluginPointCoverage.Unknown
-                            ? PluginPointPlacement.Failure(PluginResultCode.Unavailable)
+                        // A failure carries nothing but its code; Success must say what covers the point.
+                        return placement == null ? null
+                            : placement.Code != PluginResultCode.Success
+                                ? PluginPointPlacement.Failure(placement.Code)
+                            : placement.Coverage == PluginPointCoverage.Unknown
+                                ? PluginPointPlacement.Failure(PluginResultCode.Unavailable)
                             : placement;
                     },
                     PluginPointPlacement.Failure

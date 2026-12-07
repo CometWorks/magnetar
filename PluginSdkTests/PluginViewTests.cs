@@ -346,11 +346,17 @@ namespace PluginSdk.Tests
                     var unanswered = await client.LocatePointAsync(position);
                     Assert.Equal(PluginResultCode.Unavailable, unanswered.Code);
                     Assert.Equal(PluginPointCoverage.Unknown, unanswered.Coverage);
-                    locate.Answer = PluginPointPlacement.Failure(PluginResultCode.Capacity);
-                    Assert.Equal(
-                        PluginResultCode.Capacity,
-                        (await client.LocatePointAsync(position)).Code
-                    );
+                    locate.Answer = new PluginPointPlacement
+                    {
+                        Code = PluginResultCode.Capacity,
+                        Coverage = PluginPointCoverage.Online,
+                        Partition = 7,
+                    };
+                    var refused = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Capacity, refused.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, refused.Coverage);
+                    Assert.Equal(0UL, refused.Partition);
+                    Assert.Null(refused.Target);
                     locate.Answer = null;
                     Assert.Equal(
                         PluginResultCode.Unavailable,

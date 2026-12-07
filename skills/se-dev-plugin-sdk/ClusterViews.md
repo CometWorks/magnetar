@@ -67,7 +67,8 @@ switch (at.Coverage)
         await cluster.RequestAsync(at.Target, "spawn", payload, operationId, TimeSpan.FromSeconds(10));
         break;
     case PluginPointCoverage.None:           // no partition known there: a regular node may create the grid
-        MyAPIGateway.Utilities.InvokeOnGameThread(() => Spawn(position));
+        if (cluster.Context.Role != "WorldAuthority")      // the World Authority simulates no grids
+            MyAPIGateway.Utilities.InvokeOnGameThread(() => Spawn(position));
         break;
     case PluginPointCoverage.Offline:        // no node simulates it now: retry later or pick another point
         break;
@@ -79,7 +80,7 @@ switch (at.Coverage)
 | `Online` | An online partition covers the point. `Partition` and `Node` name it and its owner; `Target` is the partition, ready for `RequestAsync`, which delivers to its owner. | Always: `Node = "standalone"`, `Partition` 0; `Target` reaches this process. |
 | `Offline` | An offline partition covers the point: no node simulates that space now. `Partition` names it; `Target` is null. | Never. |
 | `None` | No partition is known to cover it. A regular node may create the grid (not the World Authority, which simulates no grids); the cluster places it in a partition afterwards, like any new grid. | Never. |
-| `Unknown` | No answer: `Code` says why. | Only for an `Invalid` position. |
+| `Unknown` | No answer: `Code` says why. | Only for `Invalid` input. |
 
 What a caller can rely on:
 
@@ -92,9 +93,10 @@ What a caller can rely on:
   again. Ownership changes are fine: the request goes to whoever owns the partition when it is sent.
 - **`Code` first.** Anything but `Success` means no answer, and `Coverage` is `Unknown`:
   `Unsupported` (this cluster build has no lookup), `Unavailable`, `Timeout`, `Fenced` (this node
-  is not serving), `Capacity` (this plugin's call budget is spent), or `Invalid` (a NaN or infinite
-  coordinate, or a negative radius). The call never throws. `Unavailable` can last minutes on a cluster (a registry restart, no
-  partition report yet): retry with a back-off, not in a tight loop.
+  is not serving), `Capacity` (this plugin's call budget is spent), or `Invalid` (a non-finite
+  position, or a radius that is negative or not finite). The call never throws. `Unavailable` can
+  last minutes on a cluster (a registry restart, no partition report yet): retry with a back-off,
+  not in a tight loop.
 - **Any thread.** It is asynchronous, since the cluster provider may ask a remote service, and need
   not run on the game thread; but the code after the `await` may run off it: touch the world
   through a request handler (which runs on the game thread) or `InvokeOnGameThread`.
