@@ -85,7 +85,10 @@ or `DevFolder` lists, and is not a core plugin or `direct-transport`. Its folder
 sit directly in `Local/` and must not hold another plugin (a `plugin.dll`, or a DLL
 named after its folder) in a nested folder. These checks run before any plugin
 assembly loads. A local DLL that fails them is refused, not left out: remove it, or
-if it should be exported, list its ID only under `Local`.
+if it should be exported, list its ID only under `Local`. An ID listed only under
+`Local` exports the local DLL even if a hub also lists that ID, as Pulsar loads it on
+a single server: Pulsar's plugin list keeps only the local plugin, so preparation
+can't see the hub entry.
 
 Since Magnetar 2.4.3.16, a local binary plugin can be exported as a prebuilt plugin
 instead: its metadata pins the SHA-256 of its DLL in an `AssemblySha256` element and

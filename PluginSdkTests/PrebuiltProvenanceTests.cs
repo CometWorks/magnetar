@@ -209,6 +209,19 @@ public sealed class PrebuiltProvenanceTests : IDisposable
     }
 
     [Fact]
+    public void PrebuiltManifestWithAnotherIdSinceLoadingIsRefused()
+    {
+        Manifest(Pin);
+        var plugin = new LocalPlugin(dll, local);
+        Manifest(Pin, "other");
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            ManagedPreparation.ReadMetadata(plugin, Profile("example"), out _)
+        );
+        Assert.Contains("exact ID", error.Message);
+    }
+
+    [Fact]
     public void UnpinnedExportIsUnchanged()
     {
         Manifest(
@@ -252,6 +265,19 @@ public sealed class PrebuiltProvenanceTests : IDisposable
         Manifest(Pin);
         Profile profile = Profile("example");
         profile.GitHub.Add(new GitHubPluginConfig { Id = "example" });
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            ManagedPreparation.CheckLocal(new LocalPlugin(dll, local), profile, [], local)
+        );
+        Assert.Contains("would replace another plugin", error.Message);
+    }
+
+    [Fact]
+    public void RefusesLocalPluginAlsoSelectedAsADevFolder()
+    {
+        Manifest(Pin);
+        Profile profile = Profile("example");
+        profile.DevFolder.Add(new LocalFolderConfig { Id = "example" });
 
         var error = Assert.Throws<InvalidDataException>(() =>
             ManagedPreparation.CheckLocal(new LocalPlugin(dll, local), profile, [], local)

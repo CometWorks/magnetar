@@ -184,6 +184,7 @@ internal static class ManagedPreparation
                 Directory.CreateDirectory(bundle);
                 CopyTree(bin, bundle, assembly.Location);
                 CopyFile(assembly.Location, Path.Combine(bundle, name + ".dll"));
+                string sourceMetadata = Path.Combine(bundle, "source-metadata.xml");
                 // Nodes run the exported copy, so it must still be the pinned build.
                 if (pinned != null)
                 {
@@ -192,9 +193,8 @@ internal static class ManagedPreparation
                         "Prebuilt plugin " + data.Id + " from " + bin + ": SHA-256 " + pinned
                     );
                     // A prebuilt plugin's folder may ship any source-metadata.xml; write the pinned one.
-                    File.Delete(Path.Combine(bundle, "source-metadata.xml"));
+                    File.Delete(sourceMetadata);
                 }
-                string sourceMetadata = Path.Combine(bundle, "source-metadata.xml");
                 if (!File.Exists(sourceMetadata))
                     WriteMetadata(metadata, pinned, sourceMetadata);
                 var assets = new List<PluginAsset>();
@@ -331,6 +331,7 @@ internal static class ManagedPreparation
                     + local.Dll
                     + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list, not in its GitHub or DevFolder lists, and not a core plugin's; otherwise remove the DLL."
             );
+        RefuseLink(local.Dll);
         string folder = Path.GetDirectoryName(Path.GetFullPath(local.Dll));
         if (!Tools.PathsEqual(Path.GetDirectoryName(folder), localRoot))
             throw new InvalidDataException(
@@ -414,7 +415,6 @@ internal static class ManagedPreparation
                 path,
                 "Local plugin needs GitHubPlugin provenance metadata: " + data.Id
             );
-            RefuseLink(local.Dll);
             // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
             // Its ID must still be the one Pulsar read, which names its folder and DLL.
             pinned = PrebuiltProvenance.Verify(data.Id, path, local.Dll);
