@@ -25,8 +25,8 @@ namespace PluginSdk.Clustering
     public sealed class PluginPointPlacement
     {
         /// <summary>Success when the lookup answered, covered or not; otherwise why it could not (Unavailable,
-        /// Unsupported, Timeout, Fenced, Capacity, Invalid for a non-finite position, or a radius that is negative or not finite),
-        /// Coverage is Unknown and the rest is empty.</summary>
+        /// Unsupported, Timeout, Fenced, Capacity, Invalid for a non-finite position or a negative or
+        /// non-finite radius), Coverage is Unknown and the rest is empty.</summary>
         public PluginResultCode Code { get; set; }
         public PluginPointCoverage Coverage { get; set; }
 

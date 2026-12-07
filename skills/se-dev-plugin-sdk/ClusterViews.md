@@ -67,7 +67,7 @@ switch (at.Coverage)
         await cluster.RequestAsync(at.Target, "spawn", payload, operationId, TimeSpan.FromSeconds(10));
         break;
     case PluginPointCoverage.None:           // no partition known there: a regular node may create the grid
-        if (cluster.Context.Role != "WorldAuthority")      // the World Authority simulates no grids
+        if (cluster.Context.Role != "WorldAuthority")      // the WA simulates no grids: it asks a regular node
             MyAPIGateway.Utilities.InvokeOnGameThread(() => Spawn(position));
         break;
     case PluginPointCoverage.Offline:        // no node simulates it now: retry later or pick another point
