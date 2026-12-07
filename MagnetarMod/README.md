@@ -18,6 +18,10 @@ Essentials sends the v1 geometry before the v2 appearance on the same reliable c
 
 ## Place and link teleporter pads
 
+On a managed cluster with updated cluster plugins, an administrator can link two pads in game. Look at a pad within 12 m and type `!teleporter list` to see numbered destinations on other grids loaded on that node. Close the list and type `!teleporter link <number>` while looking at the same pad. The World Authority saves both directions without a restart. Look at either pad and use `!teleporter unlink` to remove the pair. Use `!teleporter list <page>` when there are more destinations. Pads referenced in XML stay under manual configuration.
+
+### Configure routes in XML
+
 1. In the large-grid G menu, search for **Magnetar Player Teleporter**. Place and finish two pads with their bases mounted to a floor. Each occupies one large-grid cell. Give travelers terminal access to both pads. Leave room for a standing engineer above each deck.
 2. Step onto each unlinked boarding disc to display its block entity ID. A block keeps this ID across world saves. Copies, rebuilds and pasted blueprints receive new IDs.
 3. Edit `Storage/<mod script scope>/TeleporterRoutes.xml` inside the **server world** while it is stopped, then start the world. The mod creates an empty file on first load. The implicit companion's scope is normally `3750200326.sbm_MagnetarMod`. A local mod folder gives it a different prefix.
