@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using PluginSdk.Clustering;
@@ -57,29 +58,53 @@ namespace PluginSdk.Tests
             return self;
         }
 
-        private static void InWorld(string folder, IMyCubeGrid[] grids, Action body)
+        /// <summary>A world of these grids, <paramref name="groups"/> linking them mechanically, until disposed.</summary>
+        private static IDisposable World(string folder, IMyCubeGrid[] grids, params long[][] groups)
         {
             var oldSession = MyAPIGateway.Session;
             var oldEntities = MyAPIGateway.Entities;
-            try
-            {
-                MyAPIGateway.Session = Fake.Create<IMySession>(
-                    new Dictionary<string, Func<object[], object>> { ["CurrentPath"] = _ => folder }
-                );
-                MyAPIGateway.Entities = Fake.Create<IMyEntities>(
-                    new Dictionary<string, Func<object[], object>>
+            var oldGroups = MyAPIGateway.GridGroups;
+            MyAPIGateway.Session = Fake.Create<IMySession>(
+                new Dictionary<string, Func<object[], object>> { ["CurrentPath"] = _ => folder }
+            );
+            MyAPIGateway.Entities = Fake.Create<IMyEntities>(
+                new Dictionary<string, Func<object[], object>>
+                {
+                    ["GetEntityById"] = args =>
+                        Array.Find(grids, grid => grid.EntityId == (long)args[0]),
+                }
+            );
+            MyAPIGateway.GridGroups = Fake.Create<IMyGridGroups>(
+                new Dictionary<string, Func<object[], object>>
+                {
+                    ["GetGroup"] = args =>
                     {
-                        ["GetEntityById"] = args =>
-                            Array.Find(grids, grid => grid.EntityId == (long)args[0]),
-                    }
-                );
-                body();
-            }
-            finally
+                        long id = ((IMyCubeGrid)args[0]).EntityId;
+                        var collection = (ICollection<IMyCubeGrid>)args[2];
+                        foreach (
+                            long member in groups.FirstOrDefault(g => g.Contains(id))
+                                ?? new[] { id }
+                        )
+                            collection.Add(Array.Find(grids, grid => grid.EntityId == member));
+                        return null;
+                    },
+                }
+            );
+            return new Restore(() =>
             {
                 MyAPIGateway.Session = oldSession;
                 MyAPIGateway.Entities = oldEntities;
-            }
+                MyAPIGateway.GridGroups = oldGroups;
+            });
+        }
+
+        private sealed class Restore : IDisposable
+        {
+            private readonly Action undo;
+
+            public Restore(Action undo) => this.undo = undo;
+
+            public void Dispose() => undo();
         }
 
         [Fact]
@@ -142,17 +167,34 @@ namespace PluginSdk.Tests
 
                 // A restart loads an older world that still has grid 10: the first frame closes it, once.
                 provider = new StandalonePluginProvider(root);
+                Assert.True(PluginCluster.Register(provider));
                 var closed = new List<long>();
-                InWorld(
-                    root,
-                    new[] { Grid(10, closed), Grid(30, closed) },
-                    () =>
-                    {
-                        provider.Update();
-                        provider.Update();
-                    }
-                );
-                Assert.Equal(new long[] { 10 }, closed);
+                using (World(root, new[] { Grid(10, closed), Grid(30, closed) }))
+                {
+                    provider.Update();
+                    provider.Update();
+                    Assert.Equal(new long[] { 10 }, closed);
+
+                    // A store sent again after the restart closes its grids that the older world brought back.
+                    using var again = client.RegisterGlobalCommand(
+                        "again",
+                        _ =>
+                        {
+                            client.TombstoneGrids(new long[] { 30 });
+                            return null;
+                        }
+                    );
+                    Assert.Equal(
+                        PluginResultCode.Success,
+                        (
+                            await Run(
+                                provider,
+                                client.ExecuteGlobalAsync("again", null, Guid.NewGuid(), T)
+                            )
+                        ).Code
+                    );
+                }
+                Assert.Equal(new long[] { 10, 30 }, closed);
             }
             finally
             {
@@ -176,26 +218,32 @@ namespace PluginSdk.Tests
             try
             {
                 Assert.True(PluginCluster.Register(provider));
-                InWorld(
-                    root,
-                    new[] { Grid(1, closed), Grid(2, closed) },
-                    () =>
-                    {
-                        Assert.Equal(
-                            PluginResultCode.Invalid,
-                            client.CloseGridsForRemoval(new long[0])
-                        );
-                        Assert.Equal(
-                            PluginResultCode.Fenced,
-                            client.CloseGridsForRemoval(new long[] { 1, 3 })
-                        );
-                        Assert.Empty(closed);
-                        Assert.Equal(
-                            PluginResultCode.Success,
-                            client.CloseGridsForRemoval(new long[] { 2, 1, 2 })
-                        );
-                    }
-                );
+                using (
+                    World(
+                        root,
+                        new[] { Grid(1, closed), Grid(2, closed), Grid(3, closed) },
+                        new long[] { 1, 2 }
+                    )
+                )
+                {
+                    Assert.Equal(
+                        PluginResultCode.Invalid,
+                        client.CloseGridsForRemoval(new long[0])
+                    );
+                    Assert.Equal(
+                        PluginResultCode.Fenced,
+                        client.CloseGridsForRemoval(new long[] { 1, 2, 4 }) // 4 is not here
+                    );
+                    Assert.Equal(
+                        PluginResultCode.Fenced,
+                        client.CloseGridsForRemoval(new long[] { 1, 3 }) // 2 is on a rotor of 1
+                    );
+                    Assert.Empty(closed);
+                    Assert.Equal(
+                        PluginResultCode.Success,
+                        client.CloseGridsForRemoval(new long[] { 2, 1, 2 })
+                    );
+                }
                 Assert.Equal(new long[] { 2, 1 }, closed);
             }
             finally
@@ -214,6 +262,7 @@ namespace PluginSdk.Tests
             Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", "node-1");
             var older = new LedgerProvider();
             var provider = new TombstoneProvider();
+            var viewing = new ViewingProvider();
             try
             {
                 Func<byte[], byte[]> handler = payload =>
@@ -253,16 +302,76 @@ namespace PluginSdk.Tests
                 var (plugin, ids) = Assert.Single(provider.Tombstoned);
                 Assert.Equal(Id, plugin);
                 Assert.Equal(new long[] { 10, 30 }, ids);
+
+                // Without views the node cannot tell where a grid is, so it closes nothing.
+                Assert.Equal(
+                    PluginResultCode.Unsupported,
+                    client.CloseGridsForRemoval(new long[] { 1 })
+                );
+                PluginCluster.Unregister(provider);
+
+                // A cluster resolves a subgrid to its root; naming the whole group still closes it.
+                var closed = new List<long>();
+                Assert.True(PluginCluster.Register(viewing));
+                using (World(null, new[] { Grid(1, closed), Grid(2, closed) }, new long[] { 1, 2 }))
+                    Assert.Equal(
+                        PluginResultCode.Success,
+                        client.CloseGridsForRemoval(new long[] { 1, 2 })
+                    );
+                Assert.Equal(new long[] { 1, 2 }, closed);
             }
             finally
             {
                 PluginCluster.Unregister(older);
                 PluginCluster.Unregister(provider);
+                PluginCluster.Unregister(viewing);
                 Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", previous);
             }
         }
 
-        private sealed class TombstoneProvider : LedgerProvider, IPluginClusterGridTombstoneProvider
+        [Fact]
+        public void Plain_server_tombstones_are_capped_per_plugin_and_expire()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "plugin-tombstones-" + Guid.NewGuid());
+            Directory.CreateDirectory(root);
+            try
+            {
+                long[] Ids(int from, int count) =>
+                    Enumerable.Range(from, count).Select(i => (long)i).ToArray();
+                var tombstones = new PluginLocalTombstones(root);
+                var now = DateTime.UtcNow;
+                tombstones.Add("a", Ids(1, PluginLocalTombstones.MaxPerPlugin), now);
+                Assert.Throws<InvalidOperationException>(() =>
+                    tombstones.Add("a", Ids(1_000_000, 1), now)
+                );
+                tombstones.Add("b", Ids(1, 1), now); // another plugin's cap is its own
+
+                // Once they expire, the cap has room again and the file keeps only the new one.
+                tombstones.Add("a", Ids(1_000_000, 1), now + PluginLocalTombstones.Life);
+                Assert.Single(
+                    JsonSerializer.Deserialize<List<PluginLocalTombstones.Entry>>(
+                        File.ReadAllBytes(Path.Combine(root, "tombstones.json"))
+                    )
+                );
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>Resolves every entity to the local root grid 1, as a cluster's view does for a subgrid.</summary>
+        private sealed class ViewingProvider : TombstoneProvider, IPluginClusterViewProvider
+        {
+            public IReadOnlyList<PluginPlayerInfo> OnlinePlayers() => null;
+
+            public IReadOnlyList<PluginPlayerPosition> PlayerPositions() => null;
+
+            public PluginEntityPlacement LocateEntity(long entityId) =>
+                new PluginEntityPlacement { EntityId = 1, Residence = PluginEntityResidence.Local };
+        }
+
+        private class TombstoneProvider : LedgerProvider, IPluginClusterGridTombstoneProvider
         {
             public readonly List<(string, long[])> Tombstoned = new List<(string, long[])>();
 

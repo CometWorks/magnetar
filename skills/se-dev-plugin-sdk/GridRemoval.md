@@ -30,29 +30,35 @@ if (cluster.CloseGridsForRemoval(ids) != PluginResultCode.Success)
     return;
 }
 
-// 2. Off the game thread: record the tombstones, then wait until a save holds them.
+// 2. Off the game thread: send the store until it has an answer, then wait until a save holds it.
 byte[] store = StoreRequest.Store(ids);
-var stored = await cluster.ExecuteGlobalAsync("store", store, op, TimeSpan.FromSeconds(10));
-if (stored.Code == PluginResultCode.Invalid)           // the command failed (a cap): nothing was tombstoned
+while (true)
 {
-    Restore(op);
-    return;
+    var stored = await cluster.ExecuteGlobalAsync("store", store, op, TimeSpan.FromSeconds(10));
+    if (stored.Code is PluginResultCode.Invalid or PluginResultCode.Conflict)
+    {
+        Restore(op);       // the command failed (a cap), or a cancel holds the id: nothing is tombstoned
+        return;
+    }
+    if (stored.Code == PluginResultCode.Success
+        && (await cluster.UntilGlobalCommandSavedAsync("store", op, TimeSpan.FromSeconds(30))).Code
+            == PluginResultCode.Success)
+    {
+        Hangar.Commit(op); // 3. a save holds the tombstones: list the ship for the player
+        return;
+    }
+    await Task.Delay(TimeSpan.FromSeconds(5));  // unknown, or a crash lost it: send it again, same id
 }
-var saved = await cluster.UntilGlobalCommandSavedAsync("store", op, TimeSpan.FromSeconds(30));
-if (saved.Code == PluginResultCode.Success)
-    Hangar.Commit(op);                                 // 3. list the ship for the player
-// Anything else: send the same "store" again with the same id, then wait again. Or give up (below).
 ```
 
 To give up while the process that closed the grids still runs (the World Authority stays unreachable), cancel
-the operation: the same command and id with another payload.
+the operation: the same command and id with another payload. Note the cancel in the staged data first.
 
 ```csharp
 var cancel = await cluster.ExecuteGlobalAsync("store", StoreRequest.Cancel(), op, TimeSpan.FromSeconds(10));
-if (cancel.Code == PluginResultCode.Success)
-    Restore(op);    // the cancel holds the id: the store can never land. Paste the capture back.
-else if (cancel.Code == PluginResultCode.Conflict)
-    { /* the store landed first: wait for its save and commit */ }
+// Success: the cancel holds the id. Wait until a save holds it too, then Restore(op).
+// Conflict: the store landed first. Go on as above.
+// Anything else: unknown. Cancel again with the same id.
 ```
 
 ## What the plugin is promised
@@ -60,9 +66,10 @@ else if (cancel.Code == PluginResultCode.Conflict)
 - **Close first.** Capture, stage and close in the same game-thread frame, so nothing changes the grids
   between the capture and the close. The tombstones come after.
 - **`CloseGridsForRemoval`** closes the grids only if every one is `Local` on this node (see
-  [ClusterViews.md](ClusterViews.md)), and closes none otherwise (`Fenced`). Name every grid of a connected
-  group (rotors, pistons, connectors), at most `PluginGridTombstones.MaxGrids` (256). `Unsupported` means
-  this server can't tombstone: don't remove the grids this way there.
+  [ClusterViews.md](ClusterViews.md)) and every grid of each one's mechanical group (rotors, pistons,
+  hinges) is named, at most `PluginGridTombstones.MaxGrids` (256). Otherwise it closes none (`Fenced`).
+  Grids docked by a connector are a separate group. `Unsupported` means this server can't tombstone, or
+  can't say where a grid is: don't remove the grids this way there.
 - **`TombstoneGrids`** works only inside this plugin's global command handler, on the World Authority. It takes
   effect when the handler returns; a handler that throws tombstones nothing. A cap refusal fails the command
   (`Invalid`), after the handler ran, so keep other world changes out of a handler that tombstones. The World
@@ -75,20 +82,26 @@ else if (cancel.Code == PluginResultCode.Conflict)
   one within seconds. Commit now.
 - **`NotFound`, or no definitive answer:** the store may not have landed, or a World Authority crash lost it.
   Send the same command again with the same id and payload, and wait again. That rolls the removal forward.
-- **Cancel** holds the id only while the World Authority's command ledger remembers it (the 4096 most recent
-  global operations of the cluster). Cancel promptly, never for an old operation.
+  Decide on the store's own answer, never on the save wait alone: the wait looks the id up, so it also
+  answers `Success` for a saved cancel.
+- **Cancel** holds the id once a save holds the cancel, and only while the World Authority's command ledger
+  remembers it (the 4096 most recent global operations of the cluster). Cancel promptly, never for an old
+  operation.
 - **Restoring** is a paste of the capture with new entity ids, so anything keyed to the old ids (GPS markers,
   scripts, plugin state) doesn't follow. Something may now block the original place: have a fallback
   position. Restore only from the process that closed the grids, while it still runs. After a restart the
   grids may already be back from the partition's older save, so a paste would duplicate them.
-- **After a restart:** for each staged operation, wait for its save. `Success`: commit. Otherwise send the
-  command again with the same id and payload. Grids that an older save brought back close once the
-  tombstones are saved.
+- **After a restart:** for each staged operation, send the store again with the same id and payload, as in
+  the loop above. `Success` and a saved wait: commit. Grids that an older save brought back close once the
+  tombstones are saved. `Conflict` means a cancel holds the id: done if the staged data says the restore
+  happened. Otherwise the grids may be back from an older save or gone, and a paste could duplicate them:
+  keep the capture and report it to an admin.
 - **Tombstones last at least a day**, and are dropped after that once the partition that held the grid has a
-  recoverable save taken after the removal, with a hard maximum. Only an older save, such as an admin
-  restoring a backup, can bring a grid back after that.
+  recoverable save taken after the removal, with a hard maximum (a plain server keeps each a week). Only an
+  older save, such as an admin restoring a backup, can bring a grid back after that.
 - **New entity ids** for a grid you bring back: a grid that returns under a tombstoned id is closed.
-- **Caps** on tombstones per plugin and in total; a command over a cap answers `Invalid`.
+- **Caps** on tombstones per plugin (at least 4096 live ones) and in total; a command over a cap answers
+  `Invalid`.
 - A node crash rolls back everything since the partition's last save except the plugin's own records. A
   capture taken after that save can hold cargo the rollback also returns elsewhere, as with any external
   record.
@@ -99,8 +112,9 @@ else if (cancel.Code == PluginResultCode.Conflict)
 
 `TombstoneGrids` writes the tombstones to a file next to the plugin store before the command answers, and
 the first frame after a world loads closes every tombstoned grid. So a crash before the next world save does
-not bring the grids back. `UntilGlobalCommandSavedAsync` answers at once. A tombstone lasts a day, then until
-a world save newer than it is written (a week at most). The caps are 4096 per plugin and 16384 in total.
+not bring the grids back, and a store sent again after the restart closes the grids at once.
+`UntilGlobalCommandSavedAsync` answers at once. A tombstone lasts a week. The caps are 4096 per plugin and
+16384 in total.
 Without the launcher's plugin store, `CloseGridsForRemoval` answers `Unavailable`.
 
 ## For cluster providers
@@ -112,7 +126,8 @@ that supports them: `CloseGridsForRemoval` answers `Unsupported` on a node whose
   of one of that plugin's global commands: after its handler returned, before the outcome is recorded. The
   ids come sorted and distinct, 1 to 256. Add them so the global save that holds that ledger entry holds them
   too: `IPluginDurableGlobalCommandLedger.UntilSavedAsync` answers `Success` only once they are saved. All or
-  none: throw when a cap per plugin or in total would be exceeded. Show the counts in the admin API.
+  none: throw when a cap per plugin or in total would be exceeded, and allow at least 4096 per plugin. Report
+  the counts to operators.
 - **Publish** tombstones to the nodes only once a recoverable save holds them.
 - **Every regular node** keeps its own copy of the set. It closes a tombstoned grid when it loads or imports a
   partition, checking against that copy (no call to the World Authority), and sweeps its live grids when a

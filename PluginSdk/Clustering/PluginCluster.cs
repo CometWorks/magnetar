@@ -551,7 +551,7 @@ namespace PluginSdk.Clustering
             if (ledger == null)
                 return null;
             string plugin = PluginId;
-            var bounded = PluginGridTombstones.Collecting(
+            var run = PluginGridTombstones.Collecting(
                 plugin,
                 PluginGlobalCommands.Bounded(handler)
             );
@@ -566,7 +566,7 @@ namespace PluginSdk.Clustering
                                 command,
                                 message.OperationId,
                                 message.Payload,
-                                bounded
+                                run
                             )
                         )
                     )
@@ -606,9 +606,10 @@ namespace PluginSdk.Clustering
 
         /// <summary>
         /// The node that holds <paramref name="gridIds"/>, game thread: close them for a durable removal, all or none.
-        /// Success: closed. Fenced: one is not <see cref="PluginEntityResidence.Local"/> here (or not a top-level grid),
-        /// none closed. Unsupported: this build has no tombstones, so the removal could not be made durable. Invalid:
-        /// none, or more than <see cref="PluginGridTombstones.MaxGrids"/>.
+        /// Success: closed. Fenced: one is not a grid <see cref="PluginEntityResidence.Local"/> here, or a grid of its
+        /// mechanical group (rotors, pistons, hinges) is not named; none closed. Unsupported: this build has no
+        /// tombstones (or no views), so the removal could not be made durable. Invalid: none, or more than
+        /// <see cref="PluginGridTombstones.MaxGrids"/>.
         /// </summary>
         public PluginResultCode CloseGridsForRemoval(IReadOnlyCollection<long> gridIds) =>
             PluginGridTombstones.Close(this, gridIds);
