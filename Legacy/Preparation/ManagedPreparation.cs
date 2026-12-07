@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Serialization;
 using PluginSdk.Config;
 using Pulsar.Shared;
@@ -61,6 +62,7 @@ internal static class ManagedPreparation
                 throw new InvalidDataException(
                     "Cluster role plugins belong to the cluster runtime package: " + id
                 );
+            CheckLocal(data, manager.Profiles.Current, corePlugins, LocalRoot(manager));
             selected.Add(id, data);
             foreach (string dependency in data.DependencyIds ?? [])
                 Add(dependency);
@@ -70,7 +72,12 @@ internal static class ManagedPreparation
             new List<(PluginData Data, Assembly Assembly, GitHubPlugin Metadata, string Pinned)>();
         foreach (var data in selected.Values)
         {
-            GitHubPlugin metadata = ReadMetadata(data, manager.Profiles.Current, out string pinned);
+            GitHubPlugin metadata = ReadMetadata(
+                data,
+                manager.Profiles.Current,
+                LocalRoot(manager),
+                out string pinned
+            );
             if (!data.TryLoadAssembly(out var assembly))
                 throw new InvalidDataException("Failed to prepare plugin: " + data.Id);
             // The checkout may have moved while the build read it.
@@ -178,15 +185,16 @@ internal static class ManagedPreparation
                 CopyFile(assembly.Location, Path.Combine(bundle, name + ".dll"));
                 // Nodes run the exported copy, so it must still be the pinned build.
                 if (pinned != null)
-                    PrebuiltProvenance.Check(
-                        Name(data),
-                        Path.Combine(bundle, name + ".dll"),
-                        pinned
+                {
+                    PrebuiltProvenance.Check(data.Id, Path.Combine(bundle, name + ".dll"), pinned);
+                    Console.WriteLine(
+                        "Prebuilt plugin " + data.Id + " from " + bin + ": SHA-256 " + pinned
                     );
+                }
+                // A prebuilt plugin's folder may ship any source-metadata.xml; write the pinned one.
                 string sourceMetadata = Path.Combine(bundle, "source-metadata.xml");
-                if (!File.Exists(sourceMetadata))
-                    using (var file = File.Create(sourceMetadata))
-                        new XmlSerializer(typeof(PluginData)).Serialize(file, metadata);
+                if (pinned != null || !File.Exists(sourceMetadata))
+                    WriteMetadata(metadata, pinned, sourceMetadata);
                 var assets = new List<PluginAsset>();
                 foreach (
                     var asset in data.GetNamedAssets()
@@ -218,8 +226,7 @@ internal static class ManagedPreparation
                 metadata.Platforms = "Linux";
                 metadata.AlternateVersions = null;
                 metadata.NuGetReferences = null;
-                using (var file = File.Create(Path.Combine(bundle, name + ".xml")))
-                    new XmlSerializer(typeof(PluginData)).Serialize(file, metadata);
+                WriteMetadata(metadata, pinned, Path.Combine(bundle, name + ".xml"));
                 if (transport)
                     File.Copy(
                         Path.Combine(bundle, name + ".xml"),
@@ -295,7 +302,79 @@ internal static class ManagedPreparation
         return document.RootElement.Clone();
     }
 
-    private static GitHubPlugin ReadMetadata(PluginData data, Profile profile, out string pinned)
+    private static string LocalRoot(ConfigManager manager) =>
+        Path.Combine(manager.PulsarDir, "Local");
+
+    /// <summary>
+    /// Refuses a local DLL that stands in for a plugin the profile doesn't select as local, or whose
+    /// folder would carry other plugins to every host. Runs before any plugin assembly loads.
+    /// </summary>
+    internal static void CheckLocal(
+        PluginData data,
+        Profile profile,
+        string[] corePlugins,
+        string localRoot
+    )
+    {
+        if (data is not LocalPlugin local)
+            return;
+        // Pulsar prefers a local plugin over any other with its ID.
+        if (
+            !profile.Local.Contains(data.Id)
+            || profile.GitHub.Any(config => config.Id == data.Id)
+            || profile.DevFolder.Any(config => config.Id == data.Id)
+            || corePlugins.Contains(data.Id)
+            || data.Id == "direct-transport"
+        )
+            throw new InvalidDataException(
+                "Local plugin "
+                    + data.Id
+                    + " at "
+                    + local.Dll
+                    + " would replace another plugin. Export a local plugin only when its ID is in the profile's Local list and is no core, hub or dev folder plugin; otherwise remove the DLL."
+            );
+        string folder = Path.GetDirectoryName(Path.GetFullPath(local.Dll));
+        if (!Tools.PathsEqual(Path.GetDirectoryName(folder), localRoot))
+            throw new InvalidDataException(
+                "Local plugin " + data.Id + " needs its own folder directly in Local: " + local.Dll
+            );
+        // Pulsar finds plugins in nested folders too, so a nested one would load on every host.
+        string nested = Directory
+            .EnumerateDirectories(folder, "*", SearchOption.AllDirectories)
+            .FirstOrDefault(directory =>
+                Tools.IsManagedDll(Path.Combine(directory, "plugin.dll"))
+                || Tools.IsManagedDll(Path.Combine(directory, Path.GetFileName(directory) + ".dll"))
+            );
+        if (nested != null)
+            throw new InvalidDataException(
+                "Local plugin " + data.Id + " holds another plugin in a nested folder: " + nested
+            );
+    }
+
+    /// <summary>Writes loader metadata; a pinned plugin's carries the pin and no source claims.</summary>
+    internal static void WriteMetadata(GitHubPlugin metadata, string pinned, string path)
+    {
+        if (pinned == null)
+        {
+            using var file = File.Create(path);
+            new XmlSerializer(typeof(PluginData)).Serialize(file, metadata);
+            return;
+        }
+        // Pulsar writes a RepoId even when the manifest has none: it falls back to the ID.
+        var document = new XDocument();
+        using (var writer = document.CreateWriter())
+            new XmlSerializer(typeof(PluginData)).Serialize(writer, metadata);
+        document.Root.Elements().Where(e => e.Name == "RepoId" || e.Name == "Commit").Remove();
+        document.Root.Add(new XElement(PrebuiltProvenance.Element, pinned));
+        document.Save(path);
+    }
+
+    internal static GitHubPlugin ReadMetadata(
+        PluginData data,
+        Profile profile,
+        string localRoot,
+        out string pinned
+    )
     {
         GitHubPlugin metadata;
         pinned = null;
@@ -343,7 +422,8 @@ internal static class ManagedPreparation
                 "Local plugin needs GitHubPlugin provenance metadata: " + data.Id
             );
             // A prebuilt plugin pins its assembly bytes instead of a source repository and commit.
-            pinned = PrebuiltProvenance.Verify(Name(data), path, local.Dll);
+            RefuseLink(local.Dll);
+            pinned = PrebuiltProvenance.Verify(data.Id, path, local.Dll, localRoot);
             if (pinned != null)
             {
                 if (metadata.Id != data.Id)

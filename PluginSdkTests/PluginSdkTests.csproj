@@ -33,6 +33,13 @@
     />
     <Compile Include="..\Legacy\Preparation\DevFolderProvenance.cs" Link="DevFolderProvenance.cs" />
     <Compile Include="..\Legacy\Preparation\PrebuiltProvenance.cs" Link="PrebuiltProvenance.cs" />
+    <Compile Include="..\Legacy\Preparation\ManagedPreparation.cs" Link="ManagedPreparation.cs" />
+    <!-- ManagedPreparation reads and writes plugin metadata with Pulsar's own types; the
+         submodule uses Pulsar's Directory.Build.props, so forward what it needs as Legacy does. -->
+    <ProjectReference
+      Include="..\Pulsar\Shared\Shared.csproj"
+      AdditionalProperties="Steamworks=$(Steamworks);SteamApiFileName=$(SteamApiFileName)"
+    />
     <Compile Include="..\Legacy\Arguments\ServerArguments.cs" Link="ServerArguments.cs" />
     <Compile
       Include="..\Legacy\Tools\DedicatedLogRetention.cs"
