@@ -107,7 +107,7 @@ namespace PluginSdk.Clustering
             foreach (long id in ids)
             {
                 var placement = client.LocateEntity(id);
-                if (placement == null)
+                if (placement == null || MyAPIGateway.GridGroups == null)
                     return PluginResultCode.Unsupported; // this build cannot say where a grid is
                 if (
                     placement.Residence != PluginEntityResidence.Local
@@ -115,7 +115,7 @@ namespace PluginSdk.Clustering
                 )
                     return PluginResultCode.Fenced;
                 group.Clear();
-                MyAPIGateway.GridGroups?.GetGroup(grid, GridLinkTypeEnum.Mechanical, group);
+                MyAPIGateway.GridGroups.GetGroup(grid, GridLinkTypeEnum.Mechanical, group);
                 if (group.Any(member => !named.Contains(member.EntityId)))
                     return PluginResultCode.Fenced;
                 grids.Add(grid);
@@ -216,9 +216,9 @@ namespace PluginSdk.Clustering
             lock (sync)
             {
                 var kept = Live(now);
+                PluginGridTombstones.CloseLive(kept.Select(entry => entry.Id)); // before a write that may fail
                 if (kept.Count != entries.Count)
                     Write(kept);
-                PluginGridTombstones.CloseLive(kept.Select(entry => entry.Id));
             }
         }
 

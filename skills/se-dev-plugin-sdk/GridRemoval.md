@@ -30,21 +30,24 @@ if (cluster.CloseGridsForRemoval(ids) != PluginResultCode.Success)
     return;
 }
 
-// 2. Off the game thread: send the store until it has an answer, then wait until a save holds it.
+// 2. Off the game thread: send the store until it has an answer, then wait until a save holds that answer.
 byte[] store = StoreRequest.Store(ids);
 while (true)
 {
     var stored = await cluster.ExecuteGlobalAsync("store", store, op, TimeSpan.FromSeconds(10));
-    if (stored.Code is PluginResultCode.Invalid or PluginResultCode.Conflict)
+    if (stored.Code == PluginResultCode.Invalid)
     {
-        Restore(op);       // the command failed (a cap), or a cancel holds the id: nothing is tombstoned
+        Restore(op);       // the command failed (a cap): the grids come back under new ids
         return;
     }
-    if (stored.Code == PluginResultCode.Success
+    if (stored.Code is PluginResultCode.Success or PluginResultCode.Conflict
         && (await cluster.UntilGlobalCommandSavedAsync("store", op, TimeSpan.FromSeconds(30))).Code
             == PluginResultCode.Success)
     {
-        Hangar.Commit(op); // 3. a save holds the tombstones: list the ship for the player
+        if (stored.Code == PluginResultCode.Success)
+            Hangar.Commit(op); // 3. a save holds the tombstones: list the ship for the player
+        else
+            Restore(op);       // a save holds a cancel for this id: nothing is tombstoned
         return;
     }
     await Task.Delay(TimeSpan.FromSeconds(5));  // unknown, or a crash lost it: send it again, same id
@@ -52,12 +55,13 @@ while (true)
 ```
 
 To give up while the process that closed the grids still runs (the World Authority stays unreachable), cancel
-the operation: the same command and id with another payload. Note the cancel in the staged data first.
+the operation: the same command and id with another payload. Stop the store loop and note the cancel in the
+staged data first.
 
 ```csharp
 var cancel = await cluster.ExecuteGlobalAsync("store", StoreRequest.Cancel(), op, TimeSpan.FromSeconds(10));
 // Success: the cancel holds the id. Wait until a save holds it too, then Restore(op).
-// Conflict: the store landed first. Go on as above.
+// Conflict: the store landed first. Go back to the store loop.
 // Anything else: unknown. Cancel again with the same id.
 ```
 
@@ -83,19 +87,21 @@ var cancel = await cluster.ExecuteGlobalAsync("store", StoreRequest.Cancel(), op
 - **`NotFound`, or no definitive answer:** the store may not have landed, or a World Authority crash lost it.
   Send the same command again with the same id and payload, and wait again. That rolls the removal forward.
   Decide on the store's own answer, never on the save wait alone: the wait looks the id up, so it also
-  answers `Success` for a saved cancel.
+  answers `Success` for a saved cancel. After a `Conflict`, a `Success` from the wait is the cancel's.
 - **Cancel** holds the id once a save holds the cancel, and only while the World Authority's command ledger
   remembers it (the 4096 most recent global operations of the cluster). Cancel promptly, never for an old
   operation.
+- **Restore once.** Only an `Invalid` store, or a cancel a save holds, leads to a restore. Note the restore in
+  the staged data before the paste, and never send the store again for a restored operation.
 - **Restoring** is a paste of the capture with new entity ids, so anything keyed to the old ids (GPS markers,
   scripts, plugin state) doesn't follow. Something may now block the original place: have a fallback
   position. Restore only from the process that closed the grids, while it still runs. After a restart the
   grids may already be back from the partition's older save, so a paste would duplicate them.
-- **After a restart:** for each staged operation, send the store again with the same id and payload, as in
-  the loop above. `Success` and a saved wait: commit. Grids that an older save brought back close once the
-  tombstones are saved. `Conflict` means a cancel holds the id: done if the staged data says the restore
-  happened. Otherwise the grids may be back from an older save or gone, and a paste could duplicate them:
-  keep the capture and report it to an admin.
+- **After a restart:** for each staged operation that was not restored, send the store again with the same
+  id and payload, as in the loop above. `Success` and a saved wait: commit. Grids that an older save brought
+  back close once the tombstones are saved. `Conflict` means a cancel holds the id: the grids may be back
+  from an older save or gone, and a paste could duplicate them, so keep the capture and report it to an
+  admin.
 - **Tombstones last at least a day**, and are dropped after that once the partition that held the grid has a
   recoverable save taken after the removal, with a hard maximum (a plain server keeps each a week). Only an
   older save, such as an admin restoring a backup, can bring a grid back after that.
@@ -110,8 +116,9 @@ var cancel = await cluster.ExecuteGlobalAsync("store", StoreRequest.Cancel(), op
 
 ## Plain dedicated server
 
-`TombstoneGrids` writes the tombstones to a file next to the plugin store before the command answers, and
-the first frame after a world loads closes every tombstoned grid. So a crash before the next world save does
+`TombstoneGrids` writes the tombstones to a file next to the plugin store before the command answers, even
+if closing the live grids then fails the command, and the first frame after a world loads closes every
+tombstoned grid. So a crash before the next world save does
 not bring the grids back, and a store sent again after the restart closes the grids at once.
 `UntilGlobalCommandSavedAsync` answers at once. A tombstone lasts a week. The caps are 4096 per plugin and
 16384 in total.
