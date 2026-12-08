@@ -43,6 +43,8 @@ namespace MagnetarMod
             // Zero means this visit cannot start another trip until the player leaves.
             public long DepartureFrame;
             public long Ticket;
+            // Held on the pad only because the server refused access: rechecked so approval starts the trip.
+            public bool AwaitingAccess;
         }
 
         public sealed class Routing
@@ -192,6 +194,13 @@ namespace MagnetarMod
                 {
                     if (!held)
                         Countdown(player, visit);
+                    // A player approved while standing on the pad boards without stepping off.
+                    else if (visit.AwaitingAccess && scan && visit.Pad.IsWorking && Grounded(player.Character)
+                        && OnDisc(visit.Pad, feet, 0.2) && MayDepart(player, false))
+                    {
+                        visit.AwaitingAccess = false;
+                        Board(player, visit);
+                    }
                     return;
                 }
                 if (!held)
@@ -199,14 +208,26 @@ namespace MagnetarMod
                 visit.Pad = null;
                 visit.DepartureFrame = 0;
                 visit.Ticket = 0;
+                visit.AwaitingAccess = false;
             }
 
             if (!scan || !Grounded(player.Character))
                 return;
             visit.Pad = FindPad(feet);
+            if (visit.Pad == null)
+                return;
+            if (!MayDepart(player, true))
+            {
+                visit.AwaitingAccess = true;
+                return;
+            }
+            Board(player, visit);
+        }
+
+        private void Board(IMyPlayer player, Boarding visit)
+        {
             IMyFunctionalBlock destination;
-            if (visit.Pad == null || !MayDepart(player)
-                || !TryDeparture(player, visit.Pad, null, out destination))
+            if (!TryDeparture(player, visit.Pad, null, out destination))
                 return;
             visit.Destination = destination?.EntityId ?? 0;
             visit.DepartureFrame = frame + BoardingSeconds * TicksPerSecond;
@@ -282,7 +303,7 @@ namespace MagnetarMod
         {
             visit.Ticket = 0;
             visit.DepartureFrame = 0;
-            if (!MayDepart(player))
+            if (!MayDepart(player, true))
                 return;
             IMyFunctionalBlock destination;
             if (!TryDeparture(player, visit.Pad, visit.Destination, out destination))
@@ -293,13 +314,13 @@ namespace MagnetarMod
                 Tell(player, "Leaving lobby. Waiting for departure confirmation.");
         }
 
-        private static bool MayDepart(IMyPlayer player)
+        private static bool MayDepart(IMyPlayer player, bool explain)
         {
             bool denied = false;
             MyAPIGateway.Utilities.SendModMessage(DeparturePolicyMessage,
                 new MyTuple<ulong, Action>(player.SteamUserId, () => denied = true));
-            if (denied)
-                Tell(player, "Authorize server access before using the teleporter.");
+            if (denied && explain)
+                Tell(player, "Authorize server access before using the teleporter. Stay on the pad: the trip starts once you are approved.");
             return !denied;
         }
 
