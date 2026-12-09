@@ -18,10 +18,7 @@ namespace PluginSdk.Tests
             return PluginCluster.ForPlugin(Id);
         }
 
-        private static async Task<PluginGlobalCommandResult> Run(
-            StandalonePluginProvider provider,
-            Task<PluginGlobalCommandResult> call
-        )
+        private static async Task<T> Run<T>(StandalonePluginProvider provider, Task<T> call)
         {
             for (int i = 0; i < 200 && !call.IsCompleted; i++)
             {
@@ -63,6 +60,14 @@ namespace PluginSdk.Tests
                 );
                 Assert.Equal(PluginResultCode.Success, first.Code);
                 Assert.Equal(new byte[] { 42 }, first.Payload);
+                // No event says a world save was written, so a plain server answers the save wait at once.
+                var saved = await Run(provider, client.UntilGlobalCommandSavedAsync("grant", a, t));
+                Assert.Equal(PluginResultCode.Success, saved.Code);
+                var unknown = await Run(
+                    provider,
+                    client.UntilGlobalCommandSavedAsync("grant", Guid.NewGuid(), t)
+                );
+                Assert.Equal(PluginResultCode.NotFound, unknown.Code);
                 var retry = await Run(
                     provider,
                     client.ExecuteGlobalAsync("grant", new byte[] { 21 }, a, t)
@@ -132,8 +137,123 @@ namespace PluginSdk.Tests
             }
         }
 
-        private sealed class NoLedgerProvider : IPluginClusterProvider
+        [Fact]
+        public async Task Cluster_waits_on_the_world_authority_until_a_save_holds_the_outcome()
         {
+            var client = Client();
+            string previous = Environment.GetEnvironmentVariable("CLUSTER_NODE_ID");
+            Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", "node-1");
+            var older = new LedgerProvider();
+            var provider = new DurableLedgerProvider();
+            Guid id = Guid.NewGuid();
+            TimeSpan t = TimeSpan.FromSeconds(2);
+            try
+            {
+                // A cluster build without the capability cannot tell.
+                Assert.True(PluginCluster.Register(older));
+                using (client.RegisterGlobalCommand("grant", payload => payload))
+                    Assert.Equal(
+                        PluginResultCode.Unsupported,
+                        (await client.UntilGlobalCommandSavedAsync("grant", id, t)).Code
+                    );
+                PluginCluster.Unregister(older);
+
+                Assert.True(PluginCluster.Register(provider));
+                // The SDK owns global: topics, and a failed registration leaves no handler behind.
+                Assert.Throws<ArgumentException>(() =>
+                    client.RegisterHandler("global:grant", message => null)
+                );
+                using (provider.RegisterHandler(Id, "global:grant", message => null))
+                    Assert.ThrowsAny<ArgumentException>(() =>
+                        client.RegisterGlobalCommand("grant", payload => payload)
+                    );
+                var command = client.RegisterGlobalCommand("grant", payload => payload);
+                async Task<PluginResultCode> Wait(
+                    Action<TaskCompletionSource<PluginResultCode>> save
+                )
+                {
+                    var wait = client.UntilGlobalCommandSavedAsync("grant", id, t);
+                    Assert.False(wait.IsCompleted); // held on the World Authority until the save
+                    save(provider.Saved);
+                    return (await wait).Code;
+                }
+                Assert.Equal(
+                    PluginResultCode.Success,
+                    await Wait(save => save.SetResult(PluginResultCode.Success))
+                );
+                Assert.Equal((Id, "grant", id), provider.Waited);
+                Assert.Equal(
+                    PluginResultCode.NotFound,
+                    await Wait(save => save.SetResult(PluginResultCode.NotFound))
+                );
+                Assert.Equal(
+                    PluginResultCode.Unavailable,
+                    await Wait(save => save.SetException(new InvalidOperationException("fenced")))
+                );
+                Assert.Equal(
+                    PluginResultCode.Unavailable, // outside the contract: unknown
+                    await Wait(save => save.SetResult(PluginResultCode.Capacity))
+                );
+                // The caller's timeout reaches the World Authority, which stops waiting then, not after 30 s.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var abandoned = await client.UntilGlobalCommandSavedAsync(
+                    "grant",
+                    id,
+                    TimeSpan.FromMilliseconds(50)
+                );
+                Assert.Equal(PluginResultCode.Unavailable, abandoned.Code);
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
+                command.Dispose(); // removes the save wait with the command
+                Assert.Equal(
+                    PluginResultCode.Unsupported,
+                    (await client.UntilGlobalCommandSavedAsync("grant", id, t)).Code
+                );
+            }
+            finally
+            {
+                PluginCluster.Unregister(older);
+                PluginCluster.Unregister(provider);
+                Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", previous);
+            }
+        }
+
+        private class LedgerProvider : NoLedgerProvider, IPluginGlobalCommandLedger
+        {
+            public PluginGlobalCommandResult Execute(
+                string plugin,
+                string command,
+                Guid operationId,
+                byte[] payload,
+                Func<byte[], byte[]> handler
+            ) => throw new NotSupportedException();
+        }
+
+        /// <summary>Holds every save wait until the test answers it.</summary>
+        private sealed class DurableLedgerProvider
+            : LedgerProvider,
+                IPluginDurableGlobalCommandLedger
+        {
+            public TaskCompletionSource<PluginResultCode> Saved;
+            public (string, string, Guid) Waited;
+
+            public Task<PluginResultCode> UntilSavedAsync(
+                string plugin,
+                string command,
+                Guid operationId,
+                CancellationToken cancellationToken
+            )
+            {
+                Waited = (plugin, command, operationId);
+                var saved = Saved = new TaskCompletionSource<PluginResultCode>();
+                cancellationToken.Register(() => saved.TrySetCanceled());
+                return saved.Task;
+            }
+        }
+
+        /// <summary>Dispatches requests to this process's handlers, as the World Authority would.</summary>
+        private class NoLedgerProvider : IPluginClusterProvider
+        {
+            private readonly PluginHandlers handlers = new PluginHandlers();
             public NodeContext Context => new NodeContext { Node = "node-1", Available = true };
             public event Action ContextChanged
             {
@@ -154,13 +274,27 @@ namespace PluginSdk.Tests
                 Guid operationId,
                 TimeSpan timeout,
                 CancellationToken cancellationToken
-            ) => Task.FromResult(PluginResult.Failure(PluginResultCode.Unsupported));
+            )
+            {
+                var reply = handlers.Enqueue(
+                    new PluginMessage
+                    {
+                        Plugin = plugin,
+                        Topic = topic,
+                        OperationId = operationId,
+                        Payload = payload,
+                    },
+                    () => true
+                );
+                handlers.Update();
+                return reply;
+            }
 
             public IDisposable RegisterHandler(
                 string plugin,
                 string topic,
                 Func<PluginMessage, Task<byte[]>> handler
-            ) => new MemoryStream();
+            ) => handlers.Register(plugin, topic, handler);
         }
     }
 }
