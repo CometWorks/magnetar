@@ -495,10 +495,43 @@ namespace PluginSdk.Clustering
         }
 
         /// <summary>
+        /// Wait until the outcome of <paramref name="command"/> for <paramref name="operationId"/> is in a global save
+        /// that survives a World Authority crash. Success: it is. NotFound: the World Authority's ledger has no such
+        /// entry now (it never ran there, a WA crash lost it, it aged out, or the wait overtook the command); running
+        /// it again with the same id is safe only within seconds, so a handler retried later must be idempotent by its
+        /// own state. Unavailable, Timeout, Fenced, Capacity: unknown; wait again, or run the command again with the
+        /// same id. Unsupported: this cluster build has no save wait (see <c>cluster.global-save</c> in the handbook),
+        /// or the command is not registered on the World Authority. Invalid: a bad command name, or a timeout outside
+        /// (0, 30 s]. Plain server: Success at once for an outcome it remembers, saved or not (no event says a world
+        /// save was written).
+        /// </summary>
+        public async Task<PluginResult> UntilGlobalCommandSavedAsync(
+            string command,
+            Guid operationId,
+            TimeSpan timeout,
+            CancellationToken cancellationToken = default
+        )
+        {
+            string topic = PluginGlobalCommands.SavedTopic(command);
+            if (string.IsNullOrEmpty(command) || !PluginRecordStore.ValidName(topic))
+                return PluginResult.Failure(PluginResultCode.Invalid);
+            var reply = await RequestAsync(
+                    new PluginTarget { Kind = PluginTargetKind.WorldAuthority },
+                    topic,
+                    PluginGlobalCommands.SavedRequest(timeout),
+                    operationId,
+                    timeout,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+            return PluginGlobalCommands.DecodeSaved(reply);
+        }
+
+        /// <summary>
         /// Serve <paramref name="command"/> on this process; register it on the World Authority (and on a plain
         /// server). The handler runs on the game thread, at most once per operation id while the ledger remembers
         /// it. Null when this cluster build has no ledger: a command that might run twice is not offered.
-        /// Topics starting "global/" are reserved for this.
+        /// Topics starting "global/" or "global:" are reserved for this.
         /// </summary>
         public IDisposable RegisterGlobalCommand(string command, Func<byte[], byte[]> handler)
         {
@@ -518,8 +551,11 @@ namespace PluginSdk.Clustering
             if (ledger == null)
                 return null;
             string plugin = PluginId;
-            var bounded = PluginGlobalCommands.Bounded(handler);
-            return provider.RegisterHandler(
+            var run = PluginGridTombstones.Collecting(
+                plugin,
+                PluginGlobalCommands.Bounded(handler)
+            );
+            var served = provider.RegisterHandler(
                 plugin,
                 PluginGlobalCommands.Topic(command),
                 message =>
@@ -530,12 +566,53 @@ namespace PluginSdk.Clustering
                                 command,
                                 message.OperationId,
                                 message.Payload,
-                                bounded
+                                run
                             )
                         )
                     )
             );
+            if (!(ledger is IPluginDurableGlobalCommandLedger durable))
+                return served;
+            IDisposable saved;
+            try
+            {
+                saved = provider.RegisterHandler(
+                    plugin,
+                    PluginGlobalCommands.SavedTopic(command),
+                    PluginGlobalCommands.SavedHandler(durable, plugin, command)
+                );
+            }
+            catch
+            {
+                served.Dispose();
+                throw;
+            }
+            return new PluginHandlers.Registration(() =>
+            {
+                served.Dispose();
+                saved.Dispose();
+            });
         }
+
+        /// <summary>
+        /// World Authority (and plain server), inside one of this plugin's global command handlers only: tombstone
+        /// <paramref name="gridIds"/> as part of the command's outcome, so no node keeps a grid with one of those ids
+        /// once a save holds it (GridRemoval.md). Takes effect when the handler returns; a handler that throws
+        /// tombstones nothing. At most <see cref="PluginGridTombstones.MaxGrids"/> per command. Throws outside a
+        /// handler, and NotSupportedException when this build has no tombstones.
+        /// </summary>
+        public void TombstoneGrids(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Add(PluginId, gridIds);
+
+        /// <summary>
+        /// The node that holds <paramref name="gridIds"/>, game thread: close them for a durable removal, all or none.
+        /// Success: closed. Fenced: one is not a grid <see cref="PluginEntityResidence.Local"/> here, or a grid of its
+        /// mechanical group (rotors, pistons, hinges) is not named; none closed. Unsupported: this build has no
+        /// tombstones (or no views), so the removal could not be made durable. Invalid: none, or more than
+        /// <see cref="PluginGridTombstones.MaxGrids"/>.
+        /// </summary>
+        public PluginResultCode CloseGridsForRemoval(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Close(this, gridIds);
 
         private static T View<T>(Func<IPluginClusterViewProvider, T> cluster, Func<T> local)
             where T : class
@@ -579,14 +656,21 @@ namespace PluginSdk.Clustering
                 : PluginGridHandover.NoRegistration.Instance;
         }
 
-        public IDisposable RegisterHandler(
-            string topic,
-            Func<PluginMessage, Task<byte[]>> handler
-        ) =>
-            (
+        public IDisposable RegisterHandler(string topic, Func<PluginMessage, Task<byte[]>> handler)
+        {
+            if (
+                topic?.StartsWith(PluginGlobalCommands.SavedTopicPrefix, StringComparison.Ordinal)
+                == true
+            )
+                throw new ArgumentException(
+                    "Topics starting \"global:\" are reserved.",
+                    nameof(topic)
+                );
+            return (
                 PluginCluster.Current
                 ?? throw new InvalidOperationException("Plugin services are unavailable.")
             ).RegisterHandler(PluginId, topic, handler);
+        }
 
         private static async Task<PluginResult> Protected(Func<Task<PluginResult>> action)
         {

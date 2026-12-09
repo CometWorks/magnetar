@@ -92,6 +92,9 @@ static PluginSdk.Storage.StoreCondition.IfVersion(string version) -> PluginSdk.S
 static PluginSdk.Storage.StoreOp.Commit(PluginSdk.Storage.StoreUpload upload, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Delete(string key, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
+PluginSdk.Clustering.IPluginDurableGlobalCommandLedger
+PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResultCode>
+PluginSdk.Clustering.PluginClusterClient.UntilGlobalCommandSavedAsync(string command, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
 const PluginSdk.Config.ConfigLookups.MaxLimit = 200 -> int
 PluginSdk.Config.ConfigLookupHandler
 PluginSdk.Config.ConfigLookups
@@ -114,3 +117,10 @@ static PluginSdk.Config.ConfigLookups.Register(System.Type configType, string so
 static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+PluginSdk.Clustering.PluginClusterClient.CloseGridsForRemoval(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> PluginSdk.Clustering.PluginResultCode
+PluginSdk.Clustering.PluginClusterClient.TombstoneGrids(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> void
+PluginSdk.Clustering.PluginGridTombstones
+PluginSdk.Clustering.StandalonePluginProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+static PluginSdk.Clustering.PluginGridTombstones.MaxGrids.get -> int

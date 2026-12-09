@@ -135,7 +135,7 @@ namespace PluginSdk.Clustering
             }
         }
 
-        private sealed class Registration : IDisposable
+        internal sealed class Registration : IDisposable
         {
             private Action remove;
 
