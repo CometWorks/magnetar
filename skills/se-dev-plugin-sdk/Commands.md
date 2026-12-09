@@ -190,8 +190,23 @@ message, plus the **author** label shown as the sender.
   `WithAuthor`. If no author is set at all, the host shows `Server`.
 
 `Broadcast` replies go to every player; otherwise the reply is private to the
-caller. Set it fluently with `AsBroadcast()` (defaults to `true`). Build replies
-fluently:
+caller. Set it fluently with `AsBroadcast()` (defaults to `true`).
+
+How the host delivers them:
+
+- **Broadcast** replies use the game's scripted chat message: the font colours
+  the author label, and an explicit `Color` tints it.
+- **Private** replies are sent only to the caller's client (the per-client chat
+  event vanilla uses for its anti-spam notices), so other clients never receive
+  them. That event cannot carry a font or an author colour: the author label
+  shows in the game's colour for server messages, and the reply's `Color`, or
+  else its font's colour (red for `Error`, light blue for `Info`), colours the
+  message text instead. `Ok`/white replies keep white text.
+- A private reply with no player client to receive it (the server console, a
+  caller without a Steam id) is written to the Magnetar log, never sent to
+  other players.
+
+Build replies fluently:
 
 ```csharp
 return CommandReply.Ok("done").WithColor(Color.LightGreen).WithAuthor("Ess");
