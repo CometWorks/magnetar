@@ -92,6 +92,26 @@ static PluginSdk.Storage.StoreCondition.IfVersion(string version) -> PluginSdk.S
 static PluginSdk.Storage.StoreOp.Commit(PluginSdk.Storage.StoreUpload upload, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Delete(string key, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
 static PluginSdk.Storage.StoreOp.Put(string key, byte[] data, PluginSdk.Storage.StoreCondition condition) -> PluginSdk.Storage.StoreOp
+PluginSdk.Clustering.IPluginClusterLocateProvider
+PluginSdk.Clustering.IPluginClusterLocateProvider.LocatePointAsync(string plugin, VRageMath.Vector3D position, double radius, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
+PluginSdk.Clustering.PluginClusterClient.LocatePointAsync(VRageMath.Vector3D position, double radius = 0, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginPointPlacement>
+PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointCoverage.None = 1 -> PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointCoverage.Offline = 3 -> PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointCoverage.Online = 2 -> PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointCoverage.Unknown = 0 -> PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointPlacement
+PluginSdk.Clustering.PluginPointPlacement.Code.get -> PluginSdk.Clustering.PluginResultCode
+PluginSdk.Clustering.PluginPointPlacement.Code.set -> void
+PluginSdk.Clustering.PluginPointPlacement.Coverage.get -> PluginSdk.Clustering.PluginPointCoverage
+PluginSdk.Clustering.PluginPointPlacement.Coverage.set -> void
+PluginSdk.Clustering.PluginPointPlacement.Node.get -> string
+PluginSdk.Clustering.PluginPointPlacement.Node.set -> void
+PluginSdk.Clustering.PluginPointPlacement.Partition.get -> ulong
+PluginSdk.Clustering.PluginPointPlacement.Partition.set -> void
+PluginSdk.Clustering.PluginPointPlacement.PluginPointPlacement() -> void
+PluginSdk.Clustering.PluginPointPlacement.Target.get -> PluginSdk.Clustering.PluginTarget
+static PluginSdk.Clustering.PluginPointPlacement.Failure(PluginSdk.Clustering.PluginResultCode code) -> PluginSdk.Clustering.PluginPointPlacement
 const PluginSdk.Config.ConfigLookups.MaxLimit = 200 -> int
 PluginSdk.Config.ConfigLookupHandler
 PluginSdk.Config.ConfigLookups

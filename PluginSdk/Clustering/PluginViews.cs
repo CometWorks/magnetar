@@ -138,6 +138,14 @@ namespace PluginSdk.Clustering
                 };
         }
 
+        public static PluginPointPlacement LocatePoint() =>
+            new PluginPointPlacement
+            {
+                Code = PluginResultCode.Success,
+                Coverage = PluginPointCoverage.Online,
+                Node = Node,
+            };
+
         private static List<IMyPlayer> Players()
         {
             var players = new List<IMyPlayer>();
