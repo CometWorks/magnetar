@@ -69,13 +69,66 @@ The resulting directory contains:
 * `preparation.json`, the machine-readable result below.
 
 Both remote source plugins and metadata-backed local binary plugins must declare a
-repository and exact 40-character source commit. Alternate profile versions resolve
+repository and exact 40-character source commit, unless a local binary plugin is pinned
+by its assembly hash instead (prebuilt plugins, below). Alternate profile versions resolve
 to their actual repository and commit. Each local plugin must occupy a separate
 directory containing its DLL, dependencies and `PluginData`/`GitHubPlugin` XML metadata
 next to the DLL. The DLL must be named `plugin.dll` or match its directory name
 (for example `Local/quasar-agent/quasar-agent.dll` with `quasar-agent.xml`); the
 metadata's ID is the profile's `Local` entry. Local provenance is the supplied metadata's assertion; preparation
 does not reconstruct or attest the original local build.
+
+Pulsar prefers a local plugin over a hub plugin with the same ID, and finds local
+plugins in nested folders too. Since Magnetar 2.4.3.16, preparation therefore exports a
+local plugin only when its ID is in the profile's `Local` list and not in its `GitHub`
+or `DevFolder` lists, and is not a core plugin or `direct-transport`. Its folder must
+sit directly in `Local/` and must not hold another plugin (a `plugin.dll`, or a DLL
+named after its folder) in a nested folder. These checks run before any plugin
+assembly loads. A local DLL that fails them is refused, not left out: remove it, or
+if it should be exported, list its ID only under `Local`. An ID listed only under
+`Local` exports the local DLL even if a hub also lists that ID, as Pulsar loads it on
+a single server: Pulsar's plugin list keeps only the local plugin, so preparation
+can't see the hub entry.
+
+Since Magnetar 2.4.3.16, a local binary plugin can be exported as a prebuilt plugin
+instead: its metadata pins the SHA-256 of its DLL in an `AssemblySha256` element and
+needs no repository or commit. This suits plugins whose source is private or not
+built by Pulsar, which would otherwise have to name a repository and commit that
+nothing checks. The metadata is the same `GitHubPlugin` XML with one more element,
+which the loader ignores:
+
+```xml
+<?xml version="1.0"?>
+<PluginData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <Id>example</Id>
+  <FriendlyName>Example</FriendlyName>
+  <AssemblySha256>64 hexadecimal characters</AssemblySha256>
+  <Runtimes>CoreCLR</Runtimes>
+  <Platforms>Linux</Platforms>
+</PluginData>
+```
+
+The element appears once, as a child of `PluginData` with no namespace, and holds
+the SHA-256 of the plugin's DLL as 64 hexadecimal characters. Case and surrounding
+whitespace don't matter; `sha256sum example.dll` prints it. A prebuilt plugin's DLL
+must be `Local/<id>/<id>.dll`, and its ID must start and end with a letter or digit.
+Its manifest must not also have a `RepoId` or `Commit`. Any local plugin's manifest
+with an element whose name contains `sha256` but isn't exactly `AssemblySha256` is
+refused as a misspelt pin. Preparation refuses a local plugin's DLL behind a symbolic
+link. It hashes a prebuilt DLL before loading it,
+refuses the export if the hash differs, and checks the exported copy again. It logs
+the plugin's ID, folder and hash.
+
+The pin covers only `<id>.dll`. Other files in its folder are exported as they are,
+and `files` records their hashes; a consumer that wants them pinned compares those
+hashes with its own list. The pin is also no review of the build: preparation still
+runs the pinned build's configuration constructors to capture its defaults, as for
+any plugin.
+
+The exported `CommonPlugins/<id>/<id>.xml` and `source-metadata.xml` carry the pin as
+`AssemblySha256` in lowercase, and no `RepoId` or `Commit`. `preparation.json`
+reports `repository` and `commit` as `null`. A local plugin without `AssemblySha256`
+keeps the `local-metadata` rules above, and its export is unchanged.
 
 Since Magnetar 2.4.3.4, a development source folder (a `LocalPlugin` entry in
 `Sources/sources.xml` enabled by the profile's `DevFolder` list) is compiled as usual
@@ -132,7 +185,9 @@ rebuildable caches; the exported file hashes identify the frozen deployment byte
 ```
 
 `gameVersion` is the dedicated server's numeric build-version value, expressed as a
-string. `source` is `github`, `local-metadata` or `dev-folder`. `files` hashes every exported bundle
+string. `source` is `github`, `local-metadata`, `dev-folder` or `prebuilt`. A
+`prebuilt` plugin has `repository` and `commit` set to `null`; its `assemblySha256`
+is the verified pin. `files` hashes every exported bundle
 file; it excludes `preparation.json` itself. Consumers must verify hashes and copy the
 bundles into their approved immutable package before deployment.
 
@@ -167,3 +222,11 @@ FullyQualifiedName~PreparationDefaultsTests` covers multiple complete envelopes,
 constructor/getter exclusion, ambiguous/private configuration refusal and unavailable
 game-dependent defaults. `FullyQualifiedName~DevFolderProvenanceTests` covers the
 clean-checkout HEAD pin and the refusal of modified, untracked and non-git folders.
+`FullyQualifiedName~PrebuiltProvenanceTests` covers a matching `AssemblySha256`, a
+manifest without one, and the refusal of another build, of malformed, repeated,
+misspelt or namespaced pins, of a pin beside a `RepoId` or `Commit`, and of a prebuilt
+DLL outside `Local/<id>/<id>.dll`. It runs the export's own metadata path through
+Pulsar's loader types: the exported metadata carries the pin and no `RepoId` or
+`Commit`, and an unpinned plugin's export is byte for byte unchanged. It also covers
+the refusal of a local plugin missing from the `Local` list, standing in for a core
+or hub plugin, placed directly in `Local/`, or holding a nested plugin.
