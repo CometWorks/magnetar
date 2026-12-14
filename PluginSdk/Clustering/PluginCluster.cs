@@ -513,7 +513,12 @@ namespace PluginSdk.Clustering
         )
         {
             string topic = PluginGlobalCommands.SavedTopic(command);
-            if (string.IsNullOrEmpty(command) || !PluginRecordStore.ValidName(topic))
+            if (
+                string.IsNullOrEmpty(command)
+                || !PluginRecordStore.ValidName(topic)
+                || timeout <= TimeSpan.Zero
+                || timeout > PluginGlobalCommands.MaxWait
+            )
                 return PluginResult.Failure(PluginResultCode.Invalid);
             var reply = await RequestAsync(
                     new PluginTarget { Kind = PluginTargetKind.WorldAuthority },
