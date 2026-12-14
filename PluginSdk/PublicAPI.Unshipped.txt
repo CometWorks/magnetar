@@ -112,6 +112,9 @@ PluginSdk.Clustering.PluginPointPlacement.Partition.set -> void
 PluginSdk.Clustering.PluginPointPlacement.PluginPointPlacement() -> void
 PluginSdk.Clustering.PluginPointPlacement.Target.get -> PluginSdk.Clustering.PluginTarget
 static PluginSdk.Clustering.PluginPointPlacement.Failure(PluginSdk.Clustering.PluginResultCode code) -> PluginSdk.Clustering.PluginPointPlacement
+PluginSdk.Clustering.IPluginDurableGlobalCommandLedger
+PluginSdk.Clustering.IPluginDurableGlobalCommandLedger.UntilSavedAsync(string plugin, string command, System.Guid operationId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResultCode>
+PluginSdk.Clustering.PluginClusterClient.UntilGlobalCommandSavedAsync(string command, System.Guid operationId, System.TimeSpan timeout, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<PluginSdk.Clustering.PluginResult>
 const PluginSdk.Config.ConfigLookups.MaxLimit = 200 -> int
 PluginSdk.Config.ConfigLookupHandler
 PluginSdk.Config.ConfigLookups

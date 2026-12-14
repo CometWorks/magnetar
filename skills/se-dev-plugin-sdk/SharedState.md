@@ -13,7 +13,7 @@ collide. This is ownership validation, not a sandbox for untrusted native plugin
 
 | API | Contract |
 | --- | --- |
-| `Context`, `ContextChanged` | Physical node, Registry incarnation, role, availability, observed WA generation and owned partition generations. Re-read after availability/ownership notification. |
+| `Context`, `ContextChanged` | Physical node, Registry incarnation, role, availability, observed WA generation and owned partition generations. Re-read after availability/ownership notification. `Node` is the cluster node id (the cluster admin API's `NodeStatus.node`). Don't use the admin API's `slotKey` as a node id: it is a deployment label that can differ from `Node`, and is null without a node plan. |
 | `ReadAsync(key)` | Authoritative read; missing/tombstoned records return `NotFound` with a version suitable for CAS. |
 | `CompareExchangeAsync(key, expected, schemaVersion, payload, operationId, fence?, deleted?)` | Durable conditional write; `Conflict` returns current data. Optional fence restricts a new mutation to the current owner. |
 | `ResolveOwnerAsync(target)` | Resolve an exact physical node/incarnation, current WA, or current partition owner. |
