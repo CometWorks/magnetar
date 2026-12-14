@@ -556,7 +556,10 @@ namespace PluginSdk.Clustering
             if (ledger == null)
                 return null;
             string plugin = PluginId;
-            var bounded = PluginGlobalCommands.Bounded(handler);
+            var run = PluginGridTombstones.Collecting(
+                plugin,
+                PluginGlobalCommands.Bounded(handler)
+            );
             var served = provider.RegisterHandler(
                 plugin,
                 PluginGlobalCommands.Topic(command),
@@ -568,7 +571,7 @@ namespace PluginSdk.Clustering
                                 command,
                                 message.OperationId,
                                 message.Payload,
-                                bounded
+                                run
                             )
                         )
                     )
@@ -595,6 +598,26 @@ namespace PluginSdk.Clustering
                 saved.Dispose();
             });
         }
+
+        /// <summary>
+        /// World Authority (and plain server), inside one of this plugin's global command handlers only: tombstone
+        /// <paramref name="gridIds"/> as part of the command's outcome, so no node keeps a grid with one of those ids
+        /// once a save holds it (GridRemoval.md). Takes effect when the handler returns; a handler that throws
+        /// tombstones nothing. At most <see cref="PluginGridTombstones.MaxGrids"/> per command. Throws outside a
+        /// handler, and NotSupportedException when this build has no tombstones.
+        /// </summary>
+        public void TombstoneGrids(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Add(PluginId, gridIds);
+
+        /// <summary>
+        /// The node that holds <paramref name="gridIds"/>, game thread: close them for a durable removal, all or none.
+        /// Success: closed. Fenced: one is not a grid <see cref="PluginEntityResidence.Local"/> here, or a grid of its
+        /// mechanical group (rotors, pistons, hinges) is not named; none closed. Unsupported: this build has no
+        /// tombstones (or no views), so the removal could not be made durable. Invalid: none, or more than
+        /// <see cref="PluginGridTombstones.MaxGrids"/>.
+        /// </summary>
+        public PluginResultCode CloseGridsForRemoval(IReadOnlyCollection<long> gridIds) =>
+            PluginGridTombstones.Close(this, gridIds);
 
         private static T View<T>(Func<IPluginClusterViewProvider, T> cluster, Func<T> local)
             where T : class

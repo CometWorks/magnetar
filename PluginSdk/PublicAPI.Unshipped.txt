@@ -117,3 +117,10 @@ static PluginSdk.Config.ConfigLookups.Register(System.Type configType, string so
 static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider
+PluginSdk.Clustering.IPluginClusterGridTombstoneProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+PluginSdk.Clustering.PluginClusterClient.CloseGridsForRemoval(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> PluginSdk.Clustering.PluginResultCode
+PluginSdk.Clustering.PluginClusterClient.TombstoneGrids(System.Collections.Generic.IReadOnlyCollection<long> gridIds) -> void
+PluginSdk.Clustering.PluginGridTombstones
+PluginSdk.Clustering.StandalonePluginProvider.TombstoneGrids(string plugin, long[] gridIds) -> void
+static PluginSdk.Clustering.PluginGridTombstones.MaxGrids.get -> int
