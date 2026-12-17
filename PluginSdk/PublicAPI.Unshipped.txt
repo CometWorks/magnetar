@@ -117,3 +117,4 @@ static PluginSdk.Config.ConfigLookups.Register(System.Type configType, string so
 static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk.Config.ConfigLookupHandler handler) -> void
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
+static PluginSdk.Commands.CommandDispatcher.IsPrefix(char c, char prefix) -> bool

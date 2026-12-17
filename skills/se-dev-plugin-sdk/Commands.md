@@ -261,6 +261,9 @@ instead, as Quasar.Agent does.
 ## Notes and limits
 
 - Commands are accepted on the global, faction and private chat channels.
+- A line may also start with the full-width `！` (U+FF01), which Chinese and
+  other CJK input methods type by default; it is handled exactly like `!`.
+  Only the first character counts: a `！` later in a line is ordinary text.
 - Modules are instantiated per invocation; persistent state belongs in your
   plugin, reachable via static members the plugin sets up.
 - The whole pipeline (`CommandRegistry` → `CommandDispatcher`) is independent of

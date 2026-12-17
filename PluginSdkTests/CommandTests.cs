@@ -102,6 +102,43 @@ namespace PluginSdk.Tests
         }
 
         [Fact]
+        public void Handle_FullWidthPrefix_DispatchesLikeAscii()
+        {
+            var d = BuildDispatcher(out var r);
+            Assert.True(d.Handle("\uFF01test ping", Caller(MyPromoteLevel.None), r));
+            Assert.Equal("pong", Assert.Single(r.Replies).Text);
+
+            var ascii = BuildDispatcher(out var asciiReplies);
+            ascii.Handle("!help", Caller(MyPromoteLevel.None), asciiReplies);
+            r.Replies.Clear();
+            Assert.True(d.Handle("\uFF01help", Caller(MyPromoteLevel.None), r));
+            Assert.Equal(asciiReplies.Texts, r.Texts);
+        }
+
+        [Theory]
+        [InlineData("hello \uFF01test ping")]
+        [InlineData("\uFF01")]
+        [InlineData("\uFF01other ping")]
+        [InlineData("\uFF0Ftest ping")]
+        public void Handle_FullWidthNotLeadingPrefix_IsNotHandled(string message)
+        {
+            var d = BuildDispatcher(out var r);
+            Assert.False(d.Handle(message, Caller(MyPromoteLevel.None), r));
+            Assert.Empty(r.Replies);
+        }
+
+        [Fact]
+        public void IsPrefix_AcceptsFullWidthFormOfAsciiPrefixOnly()
+        {
+            Assert.True(CommandDispatcher.IsPrefix('!', '!'));
+            Assert.True(CommandDispatcher.IsPrefix('\uFF01', '!'));
+            Assert.True(CommandDispatcher.IsPrefix('\uFF0F', '/'));
+            Assert.False(CommandDispatcher.IsPrefix('\uFF0F', '!'));
+            Assert.False(CommandDispatcher.IsPrefix('h', '!'));
+            Assert.False(CommandDispatcher.IsPrefix('\uFF01', '\u00A1'));
+        }
+
+        [Fact]
         public void Handle_UnknownPrefix_IsNotHandled()
         {
             var d = BuildDispatcher(out var r);
