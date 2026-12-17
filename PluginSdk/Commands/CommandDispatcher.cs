@@ -28,8 +28,19 @@ namespace PluginSdk.Commands
         private readonly CommandRegistry registry;
         private readonly Action<string, Exception> onError;
 
-        /// <summary>The character that introduces a command. Defaults to <c>!</c>.</summary>
+        /// <summary>
+        /// The character that introduces a command. Defaults to <c>!</c>. The
+        /// full-width form of an ASCII prefix (for example <c>！</c>, U+FF01,
+        /// which CJK input methods type by default) is accepted as well.
+        /// </summary>
         public char Prefix { get; set; } = '!';
+
+        /// <summary>
+        /// Whether <paramref name="c"/> is <paramref name="prefix"/> or, for a
+        /// printable ASCII prefix, its full-width form (U+FF01..U+FF5E).
+        /// </summary>
+        public static bool IsPrefix(char c, char prefix) =>
+            c == prefix || (prefix > ' ' && prefix < '\u007F' && c == (char)(prefix + 0xFEE0));
 
         /// <summary>
         /// Creates a dispatcher. <paramref name="onError"/>, when supplied, is
@@ -83,7 +94,7 @@ namespace PluginSdk.Commands
         /// </summary>
         public bool Handle(string message, in CommandCaller caller, ICommandResponder responder)
         {
-            if (string.IsNullOrEmpty(message) || message[0] != Prefix)
+            if (string.IsNullOrEmpty(message) || !IsPrefix(message[0], Prefix))
                 return false;
 
             List<string> tokens = CommandLine.Tokenize(message.Substring(1));

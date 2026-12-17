@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using Magnetar.Legacy.Commands;
+using PluginSdk.Commands;
 using Pulsar.Legacy.Loader;
 using Pulsar.Shared;
 using Sandbox.Engine.Multiplayer;
@@ -12,7 +13,7 @@ namespace Magnetar.Legacy.Patch;
 /// <summary>
 /// Intercepts player-typed chat on the server before it is relayed to other
 /// players. When a message in a player-typed channel (global, faction or
-/// private) starts with the command prefix and is handled by a registered
+/// private) starts with the command prefix (<c>!</c> or full-width <c>！</c>) and is handled by a registered
 /// command root, the original handler is skipped so the command text is never
 /// relayed or written to the chat log. Scripted/system channels
 /// (GlobalScripted, ChatBot, BroadcastController) are left untouched, since
@@ -36,7 +37,8 @@ public static class Patch_ServerChat
                 return true;
 
             string text = msg.Text;
-            if (string.IsNullOrEmpty(text) || text[0] != '!')
+            // Full-width '！' (U+FF01, the CJK input method default) counts as '!'.
+            if (string.IsNullOrEmpty(text) || !CommandDispatcher.IsPrefix(text[0], '!'))
                 return true;
 
             CommandService service = PluginLoader.Instance?.Commands;
