@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -243,6 +244,145 @@ namespace PluginSdk.Tests
             }
         }
 
+        [Fact]
+        public async Task Plain_server_covers_every_point_here_and_its_target_reaches_this_process()
+        {
+            var client = Client();
+            var placed = await client.LocatePointAsync(new Vector3D(1e6, -2e6, 3));
+            Assert.Equal(PluginResultCode.Success, placed.Code);
+            Assert.Equal(PluginPointCoverage.Online, placed.Coverage);
+            Assert.Equal("standalone", placed.Node);
+            Assert.Equal(0UL, placed.Partition);
+            Assert.Equal(PluginTargetKind.Partition, placed.Target.Kind);
+            Assert.Equal(0UL, placed.Target.Partition);
+            var invalid = await client.LocatePointAsync(new Vector3D(double.NaN, 0, 0));
+            Assert.Equal(PluginResultCode.Invalid, invalid.Code);
+            Assert.Equal(PluginPointCoverage.Unknown, invalid.Coverage);
+            foreach (double radius in new[] { -1, double.NaN, double.PositiveInfinity })
+                Assert.Equal(
+                    PluginResultCode.Invalid,
+                    (await client.LocatePointAsync(Vector3D.Zero, radius)).Code
+                );
+            string root = Path.Combine(Path.GetTempPath(), "plugin-store-" + Guid.NewGuid());
+            try
+            {
+                using var provider = new StandalonePluginProvider(root);
+                using var registration = provider.RegisterHandler(
+                    "test",
+                    "spawn",
+                    message => Task.FromResult(message.Payload)
+                );
+                var reply = provider.RequestAsync(
+                    "test",
+                    placed.Target,
+                    "spawn",
+                    new byte[] { 7 },
+                    Guid.NewGuid(),
+                    TimeSpan.FromSeconds(2),
+                    default
+                );
+                provider.Update();
+                Assert.Equal(new byte[] { 7 }, (await reply).Payload);
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        [Fact]
+        public async Task Cluster_process_locates_a_point_through_the_provider_or_says_why_not()
+        {
+            var client = Client();
+            var position = new Vector3D(10, 20, 30);
+            string previous = Environment.GetEnvironmentVariable("CLUSTER_NODE_ID");
+            Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", "node-1");
+            try
+            {
+                var none = await client.LocatePointAsync(position);
+                Assert.Equal(PluginResultCode.Unavailable, none.Code);
+                Assert.Equal(PluginPointCoverage.Unknown, none.Coverage);
+                var legacy = new NoViewsProvider();
+                Assert.True(PluginCluster.Register(legacy));
+                try
+                {
+                    var unsupported = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Unsupported, unsupported.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, unsupported.Coverage);
+                    Assert.Null(unsupported.Target);
+                }
+                finally
+                {
+                    PluginCluster.Unregister(legacy);
+                }
+                var locate = new LocateProvider
+                {
+                    Answer = new PluginPointPlacement
+                    {
+                        Code = PluginResultCode.Success,
+                        Coverage = PluginPointCoverage.Online,
+                        Partition = 7,
+                        Node = "node-2",
+                    },
+                };
+                Assert.True(PluginCluster.Register(locate));
+                try
+                {
+                    var online = await client.LocatePointAsync(position, 250);
+                    Assert.Equal(Id, locate.Plugin);
+                    Assert.Equal(position, locate.Asked);
+                    Assert.Equal(250, locate.Radius);
+                    Assert.Equal("node-2", online.Node);
+                    Assert.Equal(PluginTargetKind.Partition, online.Target.Kind);
+                    Assert.Equal(7UL, online.Target.Partition);
+                    locate.Answer = new PluginPointPlacement
+                    {
+                        Code = PluginResultCode.Success,
+                        Coverage = PluginPointCoverage.Offline,
+                        Partition = 8,
+                    };
+                    Assert.Null((await client.LocatePointAsync(position)).Target);
+                    locate.Answer = new PluginPointPlacement { Code = PluginResultCode.Success };
+                    var unanswered = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Unavailable, unanswered.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, unanswered.Coverage);
+                    locate.Answer = new PluginPointPlacement
+                    {
+                        Code = PluginResultCode.Capacity,
+                        Coverage = PluginPointCoverage.Online,
+                        Partition = 7,
+                    };
+                    var refused = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Capacity, refused.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, refused.Coverage);
+                    Assert.Equal(0UL, refused.Partition);
+                    Assert.Null(refused.Target);
+                    locate.Answer = null;
+                    Assert.Equal(
+                        PluginResultCode.Unavailable,
+                        (await client.LocatePointAsync(position)).Code
+                    );
+                    locate.Fail = new OperationCanceledException();
+                    var timeout = await client.LocatePointAsync(position);
+                    Assert.Equal(PluginResultCode.Timeout, timeout.Code);
+                    Assert.Equal(PluginPointCoverage.Unknown, timeout.Coverage);
+                    locate.Fail = new InvalidOperationException();
+                    Assert.Equal(
+                        PluginResultCode.Unavailable,
+                        (await client.LocatePointAsync(position)).Code
+                    );
+                }
+                finally
+                {
+                    PluginCluster.Unregister(locate);
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("CLUSTER_NODE_ID", previous);
+            }
+        }
+
         private class NoViewsProvider : IPluginClusterProvider
         {
             public NodeContext Context => new NodeContext { Node = "node-1", Available = true };
@@ -297,6 +437,30 @@ namespace PluginSdk.Tests
                     Partition = 3,
                     Node = "node-1",
                 };
+            }
+        }
+
+        private sealed class LocateProvider : NoViewsProvider, IPluginClusterLocateProvider
+        {
+            public PluginPointPlacement Answer;
+            public Exception Fail;
+            public string Plugin;
+            public Vector3D Asked;
+            public double Radius;
+
+            public Task<PluginPointPlacement> LocatePointAsync(
+                string plugin,
+                Vector3D position,
+                double radius,
+                CancellationToken cancellationToken
+            )
+            {
+                Plugin = plugin;
+                Asked = position;
+                Radius = radius;
+                if (Fail != null)
+                    throw Fail;
+                return Task.FromResult(Answer);
             }
         }
     }

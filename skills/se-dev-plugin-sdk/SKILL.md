@@ -106,8 +106,9 @@ the server - local on a plain server, cluster-wide on every node and the World A
 plugins that must also work on cluster hosts without a common filesystem.
 [Broadcast.md](Broadcast.md) sends one message to a plugin's topic handler on every node and the
 World Authority - delivered once, locally, on a plain server.
-[ClusterViews.md](ClusterViews.md) lists online players and their positions cluster-wide and says
-whether this process may change an entity (`LocateEntity`).
+[ClusterViews.md](ClusterViews.md) lists online players and their positions cluster-wide, says
+whether this process may change an entity (`LocateEntity`), and which partition covers a point in
+space (`LocatePointAsync`).
 [GridHandover.md](GridHandover.md) tells a plugin when a grid moves between cluster nodes and carries
 a per-grid state blob across the move.
 [OfflineBlockers.md](OfflineBlockers.md) keeps a partition online while the plugin has work there
