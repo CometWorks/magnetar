@@ -124,6 +124,8 @@ there is nothing to delete.
 
 ## Steam login (GSLT) and startup wait
 
+Since Magnetar 2.4.3.17.
+
 By default the dedicated server logs its Steam game server in anonymously. To
 log it in with a Steam **Game Server Login Token** (GSLT, created at
 <https://steamcommunity.com/dev/managegameservers> for app 244850), set the
