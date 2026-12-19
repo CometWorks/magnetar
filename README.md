@@ -48,10 +48,9 @@ the game and Magnetar logs. It ships in both bundles as `MagnetarConfig.exe`
 
 ## Versioning
 
-Magnetar's version is the vendored Pulsar version plus a build component:
-`2.3.3.0` is the first Magnetar build on Pulsar 2.3.3, and `2.3.3.1` would be a
-Magnetar-only release on the same Pulsar base. Release tags and bundle names use
-all four components; `-version` prints the first three.
+Starting with 2.4.4, Magnetar uses its own `major.minor.patch` version,
+independent of Pulsar. Release tags (`v2.4.4`), bundle names and `-version`
+all show the same three numbers. See [Versioning](Docs/Build.md#versioning).
 
 ## Building
 
