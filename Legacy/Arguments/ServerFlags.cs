@@ -19,10 +19,25 @@ public static class ServerFlags
     public static string DedicatedServerDirectory => current.DedicatedServerDirectory;
     public static int LogMaxAgeDays => current.LogMaxAgeDays;
     public static int LogMaxSizeMB => current.LogMaxSizeMB;
+    public static int SteamWaitStartMs => current.SteamWaitStartMs;
+
+    // Steam GSLT from -loginToken or MAGNETAR_STEAM_LOGIN_TOKEN; null for the
+    // engine's anonymous login. Never log the value, only LoginTokenSource.
+    public static string LoginToken { get; private set; }
+    public static string LoginTokenSource { get; private set; }
     public static string[] PulsarArguments => current.PulsarArguments;
 
     // Called after the assembly resolver is installed, before native bootstrap.
-    public static void Initialize(string[] args) => current = ServerArguments.Parse(args);
+    public static void Initialize(string[] args)
+    {
+        current = ServerArguments.Parse(args);
+        LoginToken = Magnetar.Legacy.SteamLogin.ResolveToken(
+            current.LoginToken,
+            Environment.GetEnvironmentVariable(Magnetar.Legacy.SteamLogin.TokenEnvironmentVariable),
+            out string source
+        );
+        LoginTokenSource = source;
+    }
 
     public static void LogFlags()
     {
@@ -95,6 +110,19 @@ public static class ServerFlags
         );
         Console.WriteLine(
             $"                      (default {Magnetar.Legacy.DedicatedLogRetention.DefaultMaxSizeMB}, 0 for no size limit)"
+        );
+        Console.WriteLine(
+            "  -loginToken <gslt>  Log the Steam game server in with this Game Server Login"
+        );
+        Console.WriteLine(
+            $"                      Token instead of anonymously (or set {Magnetar.Legacy.SteamLogin.TokenEnvironmentVariable},"
+        );
+        Console.WriteLine("                      which keeps it off the command line)");
+        Console.WriteLine(
+            "  -steamWaitStartMs <ms> Wait this long for Steam to assign the public IP at start"
+        );
+        Console.WriteLine(
+            $"                      (default {Magnetar.Legacy.SteamLogin.DefaultWaitStartMs}, 0 keeps the engine's 30000)"
         );
         Console.WriteLine();
         // Only the Pulsar flags that change something on a dedicated server are

@@ -46,6 +46,7 @@
       Include="..\Legacy\Tools\DedicatedLogRetention.cs"
       Link="DedicatedLogRetention.cs"
     />
+    <Compile Include="..\Legacy\Tools\SteamLogin.cs" Link="SteamLogin.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -56,5 +57,7 @@
     <Reference Include="VRage.Library" HintPath="$(DS64)\VRage.Library.dll" Private="True" />
     <Reference Include="VRage.Game" HintPath="$(DS64)\VRage.Game.dll" Private="True" />
     <Reference Include="Sandbox.Common" HintPath="$(DS64)\Sandbox.Common.dll" Private="True" />
+    <!-- SteamLoginTests checks the engine methods Patch_SteamLogin targets still exist. -->
+    <Reference Include="VRage.Steam" HintPath="$(DS64)\VRage.Steam.dll" Private="True" />
   </ItemGroup>
 </Project>

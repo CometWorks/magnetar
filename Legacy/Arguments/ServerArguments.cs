@@ -28,6 +28,8 @@ internal sealed class ServerArguments
     public string DedicatedServerDirectory { get; private set; }
     public int LogMaxAgeDays { get; private set; } = DedicatedLogRetention.DefaultMaxAgeDays;
     public int LogMaxSizeMB { get; private set; } = DedicatedLogRetention.DefaultMaxSizeMB;
+    public string LoginToken { get; private set; }
+    public int SteamWaitStartMs { get; private set; } = SteamLogin.DefaultWaitStartMs;
     public string[] PulsarArguments { get; private set; }
     public List<string> Warnings { get; } = [];
 
@@ -51,6 +53,8 @@ internal sealed class ServerArguments
         var consent = Value("consent");
         var logMaxAgeDays = Value("logMaxAgeDays");
         var logMaxSizeMB = Value("logMaxSizeMB");
+        var loginToken = Value("loginToken");
+        var steamWaitStartMs = Value("steamWaitStartMs");
         var noConsent = Flag("noconsent");
         var withdraw = Flag("withdraw-consent");
         var retiredToken = Value("github-token");
@@ -85,6 +89,12 @@ internal sealed class ServerArguments
             result.LogMaxAgeDays = NonNegative(logMaxAgeDays);
         if (logMaxSizeMB.HasValue())
             result.LogMaxSizeMB = NonNegative(logMaxSizeMB);
+        result.LoginToken = loginToken.Value();
+        if (steamWaitStartMs.HasValue())
+            result.SteamWaitStartMs = NonNegative(
+                steamWaitStartMs,
+                "0 keeps the engine's 30000 ms"
+            );
         if (consent.HasValue() && !result.Warnings.Contains(BareConsentWarning))
             result.Consent = consent.Value().ToLowerInvariant() switch
             {
@@ -126,11 +136,14 @@ internal sealed class ServerArguments
         return result;
     }
 
-    private static int NonNegative(CommandOption option) =>
+    private static int NonNegative(
+        CommandOption option,
+        string zeroMeans = "0 turns the limit off"
+    ) =>
         int.TryParse(option.Value(), out int value) && value >= 0
             ? value
             : throw new ArgumentException(
-                $"-{option.ShortName} needs a whole number, 0 or more (0 turns the limit off)."
+                $"-{option.ShortName} needs a whole number, 0 or more ({zeroMeans})."
             );
 
     private static string[] Normalize(
