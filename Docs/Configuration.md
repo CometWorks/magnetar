@@ -122,6 +122,7 @@ and the controlling flags). Two pieces of state live in the **Magnetar config di
 | Variable             | Effect                                                           |
 | -------------------- | ---------------------------------------------------------------- |
 | `MAGNETAR_SAFE_MODE` | When `1`, disables preloader patches for a one-off recovery run. |
+| `MAGNETAR_STEAM_LOGIN_TOKEN` | Steam Game Server Login Token (GSLT) for the server's Steam login, in place of the anonymous login. `-loginToken` overrides it. See [Usage → Steam login](Usage.md#steam-login-gslt-and-startup-wait). |
 | `PULSAR_GITHUB_TOKEN` | GitHub personal access token for `api.github.com` requests (hub, plugin and archive downloads), read by Pulsar itself. Lifts the 60-per-hour anonymous rate limit and reaches private repositories. See [Usage → GitHub token](Usage.md#github-token). |
 | `XDG_CONFIG_HOME`    | Changes the default build deploy folder on Linux (`$XDG_CONFIG_HOME/Magnetar`); the launcher itself is portable and does not read it. |
 | `DS64`               | Build-time override for the DS reference path.                   |

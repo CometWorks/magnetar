@@ -122,6 +122,28 @@ either limit off. The deleted files are listed in the new log. With
 `-stableLogs` the game overwrites one `SpaceEngineersDedicated.log` instead, and
 there is nothing to delete.
 
+## Steam login (GSLT) and startup wait
+
+Since Magnetar 2.4.3.17.
+
+By default the dedicated server logs its Steam game server in anonymously. To
+log it in with a Steam **Game Server Login Token** (GSLT, created at
+<https://steamcommunity.com/dev/managegameservers> for app 244850), set the
+`MAGNETAR_STEAM_LOGIN_TOKEN` environment variable, or pass
+`-loginToken <gslt>` (the same option as Torch's `-logintoken`). The option wins
+when both are set. Prefer the environment variable: a command-line value is
+visible to other local users in the process list. The token is never written to
+a log: Magnetar logs only where it came from, and masks it as `<redacted>` in the
+`Environment.CommandLine` line the server writes at start. The token applies
+only to Steam networking; an EOS server never makes this login.
+
+After the login the server waits for Steam to assign its public IP. The engine
+gives up after 30 seconds with `Error: No IP assigned` and starts without Steam
+networking. Magnetar raises that wait to `-steamWaitStartMs` (default 120000,
+two minutes) and logs the new limit. The wait ends as soon as Steam answers, so
+a healthy start is not slowed down. `-steamWaitStartMs 0` keeps the engine's 30
+seconds.
+
 ## Mod plugins
 
 A mod plugin is a Steam Workshop mod enabled as a plugin in the Magnetar profile,
