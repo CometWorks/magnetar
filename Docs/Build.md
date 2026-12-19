@@ -186,22 +186,38 @@ coverage.
 
 ## Versioning
 
-Starting with 2.4.4, Magnetar releases use `major.minor.patch`. Set
-`<Version>` in [Directory.Build.props](../Directory.Build.props) for each
-release. For example, the next patch after 2.4.4 is 2.4.5. Updating the
-[Pulsar submodule](../Pulsar/) no longer resets any part of Magnetar's
-version. Pulsar projects keep their upstream versions.
+Magnetar's version is `<Pulsar version>.<Magnetar build>`: the first three
+components mirror the Pulsar release vendored in `Pulsar/`, the fourth is
+Magnetar's own build number on that base. `2.3.3.0` is the first Magnetar build
+on Pulsar 2.3.3; a Magnetar-only fix released against the same Pulsar would be
+`2.3.3.1`. Moving the submodule to a new Pulsar release resets the fourth
+component to 0.
 
-The release workflow uses that value for the tag (`v2.4.4`), bundles
-(`MagnetarForLinux-2.4.4.7z` and `MagnetarForWindows-2.4.4.7z`) and container
-image tag (`2.4.4`). The launcher prints `Magnetar v2.4.4` with `-version`.
-Release builds include the commit in `AssemblyInformationalVersion`
-(`2.4.4+<commit sha>`). The numeric assembly and file versions read as
-`2.4.4.0`, so Quasar and Cluster can keep comparing all four fields.
+[Directory.Build.props](../Directory.Build.props) holds the single `<Version>`,
+which also feeds `AssemblyVersion` and `FileVersion`. It applies to Magnetar's
+own projects only (the launchers, `MagnetarConfig`, `PluginSdk`). Projects under
+`Pulsar/` build with Pulsar's own props and keep their upstream versions, so the
+shipped `Pulsar.Shared.dll` carries Pulsar's number, not Magnetar's.
 
-Earlier Pulsar-based releases used `<Pulsar version>.<Magnetar build>`.
-The release gate uses `sort -V`, which orders 2.4.4 after 2.4.3.16.
-Reusing 2.4.3 would sort before 2.4.3.16 and skip publication.
+What the fourth component changes:
+
+* The release tag (`v2.3.3.0`) and the bundle names
+  (`MagnetarFor<OS>-2.3.3.0.7z`), both derived from `<Version>`.
+* `AssemblyInformationalVersion`, now `2.3.3.0+<commit sha>` instead of
+  `2.3.3+<commit sha>`. Quasar logs this string for the running launcher.
+
+What it does not change: `AssemblyVersion` and `FileVersion` were already
+four-component at runtime, because .NET pads `2.3.3` to `2.3.3.0` when it loads
+the assembly. Anything comparing or recording the loaded version — Pulsar's
+plugin cache among them — sees the same value as before, so the notation change
+alone does not invalidate compiled plugin caches. `-version` and the startup log
+line print three components (`Version.ToString(3)`), so both still read
+`Magnetar v2.3.3`.
+
+The release gate compares versions with `sort -V`, which orders `2.3.3` before
+`2.3.3.0`, so adding the build component counts as newer and publishes. The
+reverse does not: once a four-component version is released, dropping back to
+three components looks older and the release run is skipped.
 
 ### PluginSdk contract version
 
@@ -242,6 +258,9 @@ as they decide Magnetar version bumps.
 
 ## Continuous integration / releases
 
+Magnetar 2.4.2.2 introduces managed preparation. Its build-component bump is required
+for this workflow to build the PR bundles and publish the exporter after merge.
+
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds
 both platforms and publishes a GitHub release with the two `.7z` bundles
 attached. It also builds the [container image](Docker.md) from the Linux
@@ -252,7 +271,7 @@ bundle.
 | Trigger | Behaviour |
 | ------- | --------- |
 | Push to `main` | Reads `<Version>` from [Directory.Build.props](../Directory.Build.props). Builds and publishes a public **latest** release `v<version>` only if that version is strictly higher than the latest existing release (the first release ever always counts as newer). Otherwise the whole run is skipped. |
-| Pull request | When `<Version>` differs from the base commit, the workflow builds a **draft release** tagged `v<version>-pr.<number>` at the PR head. A new push cancels an ongoing run and replaces the draft for the same tag. Changing the version creates a different tag, so the previous draft can remain. Draft PRs build when marked ready for review. Fork PRs skip release builds because their token is read-only. |
+| Pull request | Compares `<Version>` against the same file on the PR's base commit and, when it changed, builds and publishes a **draft release** tagged `v<version>-pr.<number>`, targeted at the PR head. An unchanged version skips the whole run, so only version bumps cost a build. Each run replaces that PR's previous draft release, and a new push cancels a still-running one, so a PR never accumulates more than one. **Draft pull requests** are skipped entirely and build when they are marked ready for review. Pull requests from forks are skipped too: their `GITHUB_TOKEN` is read-only and could not create a release. |
 | Manual run (`workflow_dispatch`) | Always builds for the current version. A **draft** boolean input (default **true**) decides the outcome: when set it publishes a draft release (tag `v<version>`, or `v<version>-build.<run>` if that tag exists); when cleared it publishes a real, public **latest** release. |
 
 ### Jobs
