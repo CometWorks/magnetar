@@ -24,7 +24,14 @@ namespace PluginSdk.Clustering
     {
         Node,
         WorldAuthority,
+
+        /// <summary>Deprecated since contract 1.5, use <see cref="Unit"/>. <see cref="PluginTarget.Partition"/> names
+        /// a partition; a cluster with units also accepts a unit id there.</summary>
         Partition,
+
+        /// <summary>Contract 1.5: the node simulating <see cref="PluginTarget.Unit"/>; the fence's Generation is the
+        /// unit epoch.</summary>
+        Unit,
     }
 
     public sealed class RecordVersion
@@ -53,6 +60,9 @@ namespace PluginSdk.Clustering
         public long WorldAuthorityGeneration { get; set; }
         public Dictionary<ulong, long> OwnedPartitions { get; set; } =
             new Dictionary<ulong, long>();
+
+        // Contract 1.5: the units this node simulates, unit id to unit epoch. Deprecated OwnedPartitions lists them too.
+        public Dictionary<long, long> OwnedUnits { get; set; } = new Dictionary<long, long>();
     }
 
     public sealed class PluginTarget
@@ -61,6 +71,9 @@ namespace PluginSdk.Clustering
         public string Node { get; set; }
         public long Incarnation { get; set; }
         public ulong Partition { get; set; }
+
+        // Contract 1.5: the unit of a Unit target.
+        public long Unit { get; set; }
     }
 
     public sealed class OwnerFence

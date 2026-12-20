@@ -17,11 +17,23 @@ namespace PluginSdk.Clustering
         /// <summary>The World Authority generation changed: a new WA took over. <see cref="PluginClusterEvent.Generation"/>.</summary>
         WorldAuthorityChanged,
 
-        /// <summary>This node now owns <see cref="PluginClusterEvent.Partition"/> at <see cref="PluginClusterEvent.Generation"/>.</summary>
+        /// <summary>Deprecated since contract 1.5, use <see cref="UnitAcquired"/>. This node now owns
+        /// <see cref="PluginClusterEvent.Partition"/> at <see cref="PluginClusterEvent.Generation"/>. For a unit the
+        /// provider raises it after <see cref="UnitAcquired"/>, with the unit id in Partition and the unit epoch in
+        /// Generation, so a plugin built before 1.5 keeps working; handle one of the two.</summary>
         PartitionAcquired,
 
-        /// <summary>This node no longer owns <see cref="PluginClusterEvent.Partition"/>.</summary>
+        /// <summary>Deprecated since contract 1.5, use <see cref="UnitLost"/>. This node no longer owns
+        /// <see cref="PluginClusterEvent.Partition"/>; raised for a unit after <see cref="UnitLost"/>.</summary>
         PartitionLost,
+
+        /// <summary>Contract 1.5: this node now simulates <see cref="PluginClusterEvent.Unit"/> (a connected grid group)
+        /// at unit epoch <see cref="PluginClusterEvent.Generation"/>, and may change and persist its grids.</summary>
+        UnitAcquired,
+
+        /// <summary>Contract 1.5: this node no longer simulates <see cref="PluginClusterEvent.Unit"/> (it flipped to
+        /// another node, was unloaded, or ended).</summary>
+        UnitLost,
     }
 
     /// <summary>A change in the cluster, raised on the game thread (T-0256).</summary>
@@ -34,6 +46,9 @@ namespace PluginSdk.Clustering
         /// <summary>"Regular" or "WorldAuthority" for node events.</summary>
         public string Role { get; set; }
         public ulong Partition { get; set; }
+
+        /// <summary>Contract 1.5: the unit of a unit event, 0 otherwise.</summary>
+        public long Unit { get; set; }
         public long Generation { get; set; }
 
         public override string ToString() =>
@@ -46,6 +61,8 @@ namespace PluginSdk.Clustering
             + Role
             + " partition="
             + Partition
+            + " unit="
+            + Unit
             + " generation="
             + Generation;
     }

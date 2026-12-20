@@ -30,8 +30,12 @@ namespace PluginSdk.Clustering
         public PluginResultCode Code { get; set; }
         public PluginPointCoverage Coverage { get; set; }
 
-        /// <summary>The covering partition; 0 when none covers the point (always 0 on a plain server).</summary>
+        /// <summary>The covering partition; 0 when none covers the point (always 0 on a plain server). A cluster with
+        /// units gives a covering unit's id here too.</summary>
         public ulong Partition { get; set; }
+
+        /// <summary>Contract 1.5: the covering unit, 0 when none or when a partition covers the point.</summary>
+        public long Unit { get; set; }
 
         /// <summary>The covering partition's owner node when Online ("standalone" on a plain server), else null.</summary>
         public string Node { get; set; }
@@ -39,9 +43,9 @@ namespace PluginSdk.Clustering
         /// <summary>The covering partition as a <see cref="PluginClusterClient.RequestAsync"/> target when Online,
         /// else null.</summary>
         public PluginTarget Target =>
-            Coverage == PluginPointCoverage.Online
-                ? new PluginTarget { Kind = PluginTargetKind.Partition, Partition = Partition }
-                : null;
+            Coverage != PluginPointCoverage.Online ? null
+            : Unit != 0 ? new PluginTarget { Kind = PluginTargetKind.Unit, Unit = Unit }
+            : new PluginTarget { Kind = PluginTargetKind.Partition, Partition = Partition };
 
         public static PluginPointPlacement Failure(PluginResultCode code) =>
             new PluginPointPlacement { Code = code };

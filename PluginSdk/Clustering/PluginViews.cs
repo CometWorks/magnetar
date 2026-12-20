@@ -61,6 +61,11 @@ namespace PluginSdk.Clustering
         /// <see cref="PluginClusterClient.ResolveOwnerAsync"/> with this partition gives its owner fence.</summary>
         public ulong Partition { get; set; }
 
+        /// <summary>Contract 1.5: the unit holding it on this node, 0 when none. A cluster that puts the entity in a
+        /// unit also gives the unit id in the deprecated <see cref="Partition"/>. Resolve the owner fence with a
+        /// <see cref="PluginTargetKind.Unit"/> target.</summary>
+        public long Unit { get; set; }
+
         /// <summary>This process's node id when the entity is here, else null.</summary>
         public string Node { get; set; }
     }
