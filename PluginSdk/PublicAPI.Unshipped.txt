@@ -138,3 +138,16 @@ static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
 static PluginSdk.Commands.CommandDispatcher.IsPrefix(char c, char prefix) -> bool
+PluginSdk.Clustering.PluginClusterEvent.Unit.get -> long
+PluginSdk.Clustering.PluginClusterEvent.Unit.set -> void
+PluginSdk.Clustering.PluginClusterEventKind.UnitAcquired = 5 -> PluginSdk.Clustering.PluginClusterEventKind
+PluginSdk.Clustering.PluginClusterEventKind.UnitLost = 6 -> PluginSdk.Clustering.PluginClusterEventKind
+PluginSdk.Clustering.PluginTargetKind.Unit = 3 -> PluginSdk.Clustering.PluginTargetKind
+PluginSdk.Clustering.PluginTarget.Unit.get -> long
+PluginSdk.Clustering.PluginTarget.Unit.set -> void
+PluginSdk.Clustering.NodeContext.OwnedUnits.get -> System.Collections.Generic.Dictionary<long, long>
+PluginSdk.Clustering.NodeContext.OwnedUnits.set -> void
+PluginSdk.Clustering.PluginEntityPlacement.Unit.get -> long
+PluginSdk.Clustering.PluginEntityPlacement.Unit.set -> void
+PluginSdk.Clustering.PluginPointPlacement.Unit.get -> long
+PluginSdk.Clustering.PluginPointPlacement.Unit.set -> void

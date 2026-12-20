@@ -1,4 +1,4 @@
-# Cluster Events: Nodes, the World Authority and Partition Ownership
+# Cluster Events: Nodes, the World Authority and Unit Ownership
 
 `PluginClusterClient.ClusterEvent` reports changes in the cluster around the plugin, and
 `NodesAsync()` lists the processes that make it up right now.
@@ -10,7 +10,7 @@ cluster.ClusterEvent += change =>
     switch (change.Kind)
     {
         case PluginClusterEventKind.NodeDown: Forget(change.Node, change.Incarnation); break;
-        case PluginClusterEventKind.PartitionLost: StopWorkIn(change.Partition); break;
+        case PluginClusterEventKind.UnitLost: StopWorkIn(change.Unit); break;
     }
 };
 IReadOnlyList<PluginNodeInfo> nodes = await cluster.NodesAsync();   // node, incarnation, role
@@ -21,8 +21,10 @@ IReadOnlyList<PluginNodeInfo> nodes = await cluster.NodesAsync();   // node, inc
 | `NodeUp` | every subscribed process | `Node`, `Incarnation`, `Role` | Registry roster, polled every 5 s while someone subscribes. |
 | `NodeDown` | every subscribed process | the incarnation that left | Same poll. A node leaves the ready set when it stops, drains, restarts or loses its lease, so a crash shows once its lease expires. |
 | `WorldAuthorityChanged` | every process | `Generation` | The node's registry heartbeat (sub-second to a few seconds). |
-| `PartitionAcquired` | the node that now owns it | `Partition`, `Generation` | This node's ownership, checked every 250 ms. A handover, split, merge or recovery all acquire. |
-| `PartitionLost` | the node that owned it | `Partition`, the last `Generation` | Same. |
+| `UnitAcquired` (contract 1.5) | the node that now simulates it | `Unit`, `Generation` (the unit epoch) | This node's units, checked every 250 ms. A flip to this node, a load and a regroup that makes a new unit all acquire. |
+| `UnitLost` (contract 1.5) | the node that simulated it | `Unit`, the last `Generation` | Same: a flip away, an unload or the unit's end. |
+| `PartitionAcquired` (deprecated) | the node that now owns it | `Partition`, `Generation` | Partition ownership, and every unit again with the unit id in `Partition`, right after its `UnitAcquired`, for plugins built before 1.5. |
+| `PartitionLost` (deprecated) | the node that owned it | `Partition`, the last `Generation` | Same, after `UnitLost`. |
 
 - **Game thread.** Every event is raised on the game thread; an observer that throws is skipped without
   affecting other plugins.
@@ -30,8 +32,12 @@ IReadOnlyList<PluginNodeInfo> nodes = await cluster.NodesAsync();   // node, inc
   `NodeUp` for every node already there: read `NodesAsync()` for the starting state.
 - **A restart is two events:** `NodeDown` for the old incarnation and `NodeUp` for the new one. Key state
   by (node, incarnation).
-- **Events are hints, not fences.** Before writing on behalf of a partition, resolve its owner fence
-  ([SharedState.md](SharedState.md)); an event can arrive after the fact it reports has changed again.
+- **One of the two.** A plugin built against 1.5 handles `UnitAcquired`/`UnitLost` and ignores the
+  partition events, which repeat them for older plugins. `Context.OwnedUnits` lists the units this node
+  simulates (unit id to epoch); the deprecated `Context.OwnedPartitions` lists them too.
+- **Events are hints, not fences.** Before writing on behalf of a unit, resolve its owner fence with a
+  `PluginTargetKind.Unit` target (`Unit` set); the deprecated `Partition` kind with the unit id in
+  `Partition` resolves the same owner ([SharedState.md](SharedState.md)). An event can arrive after the fact it reports has changed again.
 - `ContextChanged` still fires on any change of this node's context; the events say what changed.
 
 ## Plain dedicated server

@@ -40,7 +40,7 @@ Pass any entity id of a grid (a block's or subgrid's resolves to the top-level g
 
 | `Residence` | Meaning | May the plugin change it? |
 |---|---|---|
-| `Local` | In a partition this node owns and simulates. | Yes. `Partition` names it; `ResolveOwnerAsync` on it gives the fence for a fenced write. |
+| `Local` | In a unit (or partition) this node owns and simulates. | Yes. `Unit` (contract 1.5) names its unit, and the deprecated `Partition` gives the same id; `ResolveOwnerAsync` with a `Unit` target gives the fence for a fenced write. |
 | `Frozen` | Owned here but mid-handover (leaving, or arriving and not yet committed). | Not now: the change may be lost with the copy that loses. Retry shortly. |
 | `Unowned` | Exists here but in no partition this node owns (just spawned and not yet swept into one, or a copy). | No persisted changes. |
 | `Absent` | Not in this process. On a cluster it is on another node, or nowhere. | No. |
@@ -77,7 +77,7 @@ switch (at.Coverage)
 
 | `Coverage` | Cluster | Plain server |
 |---|---|---|
-| `Online` | An online partition covers the point. `Partition` and `Node` name it and its owner; `Target` is the partition, ready for `RequestAsync`, which delivers to its owner. | Always: `Node = "standalone"`, `Partition` 0; `Target` reaches this process. |
+| `Online` | An online unit or partition covers the point. `Unit` (contract 1.5) or `Partition` and `Node` name it and its owner; `Target` is a `Unit` target for a unit, ready for `RequestAsync`, which delivers to its owner. | Always: `Node = "standalone"`, `Partition` 0; `Target` reaches this process. |
 | `Offline` | An offline partition covers the point: no node simulates that space now. `Partition` names it; `Target` is null. | Never. |
 | `None` | No partition is known to cover it. A regular node may create the grid (not the World Authority, which simulates no grids); the cluster places it in a partition afterwards, like any new grid. | Never. |
 | `Unknown` | No answer: `Code` says why. | Only for `Invalid` input. |
