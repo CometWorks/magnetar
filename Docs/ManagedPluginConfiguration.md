@@ -61,7 +61,9 @@ values; plugins that intentionally mutate them need a separate runtime-state obj
 The loader binds owners before preload hooks and construction, then records successful
 initialization and verifies the whole expected inventory. Preloader-only assemblies
 need no runtime instance. The runtime calls `ManagedPluginConfiguration.Observe()` on
-the game thread to detect changes, including direct collection mutation. A drift failure
+the game thread to detect changes, including direct collection mutation. Each check
+reads the plugin properties again and validates each distinct configuration object
+once per plugin, even if several properties and storage entries share it. A drift failure
 is sticky for that process; the Registry decides draining/replacement. Matching
 `SaveXml` calls are no-ops, divergent local saves are refused, and reloads continue to
 return canonical values. Agent is not required for these checks.

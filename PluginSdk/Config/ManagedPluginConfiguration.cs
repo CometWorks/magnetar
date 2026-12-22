@@ -196,23 +196,6 @@ namespace PluginSdk.Config
                 );
         }
 
-        private static bool ValidateLoaded(string id, string type = null)
-        {
-            bool found = false;
-            foreach (
-                var owner in Owners.Where(pair =>
-                    pair.Value.Equals(id, StringComparison.OrdinalIgnoreCase)
-                )
-            )
-            foreach (var value in ConfigStorage.GetLoadedConfigurations(owner.Key))
-                if (type == null || value.GetType().FullName == type)
-                {
-                    ValidateValue(id, value);
-                    found = true;
-                }
-            return found;
-        }
-
         /// <summary>Declare a runtime plugin instance before construction; preloader-only assemblies need none.</summary>
         public static void ExpectInstance(string id)
         {
@@ -233,8 +216,17 @@ namespace PluginSdk.Config
             lock (Sync)
             {
                 RequireConfigured();
-                if (!Entries.ContainsKey(id))
+                if (!Entries.TryGetValue(id, out var entry))
                     throw new InvalidDataException("Unexpected initialized plugin: " + id);
+                entry.Properties = instance
+                    .GetType()
+                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(p =>
+                        p.CanRead
+                        && p.GetIndexParameters().Length == 0
+                        && typeof(PluginConfig).IsAssignableFrom(p.PropertyType)
+                    )
+                    .ToArray();
                 Instances[id] = instance;
                 ValidateInstance(id, instance);
             }
@@ -275,10 +267,7 @@ namespace PluginSdk.Config
                 try
                 {
                     foreach (var pair in Instances)
-                    {
-                        ValidateInstance(pair.Key, pair.Value);
-                        ValidateLoaded(pair.Key);
-                    }
+                        ValidateInstance(pair.Key, pair.Value, observeAll: true);
                     return true;
                 }
                 catch (Exception error)
@@ -289,41 +278,62 @@ namespace PluginSdk.Config
             }
         }
 
-        private static void ValidateInstance(string id, object instance)
+        private static void ValidateInstance(string id, object instance, bool observeAll = false)
         {
             var entry = Entries[id];
-            var properties = instance
-                .GetType()
-                .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p =>
-                    p.CanRead
-                    && p.GetIndexParameters().Length == 0
-                    && typeof(PluginConfig).IsAssignableFrom(p.PropertyType)
-                );
-            var observed = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var property in properties)
-            {
-                var value = property.GetValue(instance) as PluginConfig;
-                ValidateValue(id, value);
-                observed.Add(value.GetType().FullName);
-            }
+            // A public property often returns the same object tracked by ConfigStorage.
+            // Keep references only for this pass so discarded loads can still be collected.
+            var observed = new List<PluginConfig>();
+            foreach (var property in entry.Properties)
+                ValidateValue(id, property.GetValue(instance) as PluginConfig, observed);
+
             foreach (var type in entry.Configurations.Keys)
-                if (!observed.Contains(type) && !ValidateLoaded(id, type))
+                if (
+                    !observed.Exists(value => value.GetType().FullName == type)
+                    && !ValidateLoaded(id, observed, type)
+                )
                     throw new InvalidDataException(
                         "Canonical configuration has no live instance for " + id + ":" + type
                     );
+            if (observeAll)
+                ValidateLoaded(id, observed);
         }
 
-        private static void ValidateValue(string id, PluginConfig value)
+        private static bool ValidateLoaded(
+            string id,
+            List<PluginConfig> observed,
+            string type = null
+        )
+        {
+            bool found = false;
+            foreach (var owner in Owners)
+            {
+                if (!owner.Value.Equals(id, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                foreach (var value in ConfigStorage.GetLoadedConfigurations(owner.Key))
+                    if (type == null || value.GetType().FullName == type)
+                    {
+                        ValidateValue(id, value, observed);
+                        found = true;
+                    }
+            }
+            return found;
+        }
+
+        private static void ValidateValue(
+            string id,
+            PluginConfig value,
+            List<PluginConfig> observed
+        )
         {
             if (value == null || !Entries[id].Configurations.ContainsKey(value.GetType().FullName))
                 throw new InvalidDataException("Canonical configuration type mismatch for " + id);
-            string json = (string)
-                typeof(ConfigStorage)
-                    .GetMethod(nameof(ConfigStorage.SaveJson))
-                    .MakeGenericMethod(value.GetType())
-                    .Invoke(null, new object[] { value });
-            ValidateEnvelope(value.GetType(), json);
+            foreach (var previous in observed)
+                if (ReferenceEquals(previous, value))
+                    return;
+            var type = value.GetType();
+            ValidateEnvelope(type, ConfigStorage.SerializeEnvelope(value, type));
+            observed.Add(value);
         }
 
         private static void RequireConfigured()
@@ -408,6 +418,7 @@ namespace PluginSdk.Config
         private sealed class Entry
         {
             public readonly string AssemblyHash;
+            public PropertyInfo[] Properties;
             public readonly Dictionary<string, string> Configurations = new Dictionary<
                 string,
                 string
