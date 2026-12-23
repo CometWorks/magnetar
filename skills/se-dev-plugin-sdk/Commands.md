@@ -164,8 +164,12 @@ let players quote it.
 
 ## Localized commands
 
-PluginSdk contract 1.5 adds `Context.Caller.Language`, a snapshot of the
-player's configured Space Engineers language (`VRage.MyLanguagesEnum?`).
+Magnetar 2.4.3.18 introduces localized commands in PluginSdk contract 1.5.
+For compatibility with older hosts, guard these APIs with
+[`#if PLUGIN_SDK_1_5`](Platform.md#pluginsdk-contract-symbols).
+
+`Context.Caller.Language` captures the player's configured Space Engineers
+language (`VRage.MyLanguagesEnum?`) when the command starts.
 It is null for the console, before the first report and when the client lacks
 an updated [MagnetarMod](../../MagnetarMod/README.md#player-language).
 English is a real reported value, distinct from null. The setting is a
