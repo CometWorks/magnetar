@@ -29,7 +29,9 @@ storage) is derived from those attributes by reflection.
 
 The library also lets a plugin declare **server-side chat commands**
 (`!prefix cmd args`) with attribute-decorated methods — no parsing or
-dispatch boilerplate. See [Commands.md](Commands.md).
+dispatch boilerplate. [Commands.md](Commands.md) also covers
+[localized commands](Commands.md#localized-commands) and looking up the
+client language through `PlayerLanguages`.
 
 The library also exposes **mission-screen popups** through `MissionScreens`, so
 server-side plugins can show longer client UI text through the companion

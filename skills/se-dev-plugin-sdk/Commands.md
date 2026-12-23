@@ -162,6 +162,74 @@ called. A handler taking one `string name` refuses `Big Ship` rather than run
 on `Big`: take a name of several words with a trailing `params string[]`, or
 let players quote it.
 
+## Localized commands
+
+Magnetar 2.4.3.18 introduces localized commands in PluginSdk contract 1.5.
+For compatibility with older hosts, guard these APIs with
+[`#if PLUGIN_SDK_1_5`](Platform.md#pluginsdk-contract-symbols).
+
+`Context.Caller.Language` captures the player's configured Space Engineers
+language (`VRage.MyLanguagesEnum?`) when the command starts.
+It is null for the console, before the first report and when the client lacks
+an updated [MagnetarMod](../../MagnetarMod/README.md#player-language).
+English is a real reported value, distinct from null. The setting is a
+client preference. Never use it to identify or authorize a player.
+
+Use `[CommandTranslation]` once per language on a module for its root
+description and on a method for its command text. Keep the usual attributes
+as defaults. The same text appears in chat and mission-screen help.
+
+```csharp
+using System.Collections.Generic;
+using PluginSdk.Commands;
+using VRage;
+using VRage.Game.ModAPI;
+
+[CommandRoot("demo", "Demo", "Tools")]
+[CommandTranslation(MyLanguagesEnum.German, "Werkzeuge")]
+public sealed class Greetings : CommandModule
+{
+    private static readonly Dictionary<MyLanguagesEnum, string> Hello = new()
+    {
+        [MyLanguagesEnum.German] = "Hallo",
+        [MyLanguagesEnum.French] = "Bonjour"
+    };
+
+    [Command("greet", "Greet", "Greet someone")]
+    [CommandTranslation(MyLanguagesEnum.German, "Grüßen",
+        helpText: "Begrüße jemanden",
+        usage: "Benutzung: !demo greet <Name>",
+        argumentError: "Bitte einen Namen angeben.")]
+    [Permission(MyPromoteLevel.None)]
+    public CommandReply Greet(string name)
+    {
+        string greeting = Context.Localize("Hello", Hello);
+        return CommandReply.Info($"{greeting} {name}!");
+    }
+}
+```
+
+- `!help` and `!demo` show translated descriptions. `!demo help greet`
+  uses translated help, then the translated description, then the usual
+  help or description. Paths, aliases, permissions and binding stay the same.
+- `usage` supplies the complete usage line for help and binding errors.
+  `argumentError` replaces the binder's explanation for this command.
+  Omit either to keep its generated default. Other built-in messages and
+  mission-screen labels keep their existing wording.
+- `Context.Localize` accepts an `IReadOnlyDictionary<MyLanguagesEnum, string>`.
+  Supply it in code or populate it from plugin resources. A missing entry,
+  null translation or unknown language returns the first argument. Pass
+  the result to `Context.Respond`, return it directly or use any
+  `CommandReply` factory. A broadcast uses the caller's language for everyone.
+- Invalid language values or duplicate translations on one member fail
+  registration under the same rules as other command errors.
+
+Outside a command, call `PluginSdk.PlayerLanguages.GetBySteamId(steamId)`
+from any thread or `PluginSdk.PlayerLanguages.GetByIdentityId(identityId)`
+on the game thread. Both return a nullable game language. Identity lookup
+uses the current game mapping. Reports are local to the connected server
+and expire on disconnect or session unload.
+
 ## Replying
 
 The simplest reply is the **return value**:

@@ -180,7 +180,7 @@ namespace PluginSdk.Commands
                 roots[module.Prefix] = root;
             }
 
-            root.AddHeading(module.OwnerKey, module.Title, module.Description);
+            root.AddHeading(module.OwnerKey, module.Title, module.Text);
             foreach (RegisteredCommand command in module.Commands)
                 root.Add(command);
         }
@@ -298,8 +298,7 @@ namespace PluginSdk.Commands
                         ownerKey,
                         prefix,
                         path,
-                        cmdAttr.Description,
-                        cmdAttr.HelpText,
+                        new CommandText(method, cmdAttr.Description, cmdAttr.HelpText, errors),
                         level,
                         moduleType,
                         method
@@ -307,9 +306,10 @@ namespace PluginSdk.Commands
                 );
             }
 
+            var text = new CommandText(moduleType, rootAttr.Description, null, errors);
             if (errors.Count > errorsBefore)
                 return null;
-            return new PendingModule(prefix, rootAttr.Title, rootAttr.Description, ownerKey, commands);
+            return new PendingModule(prefix, rootAttr.Title, text, ownerKey, commands);
         }
 
         private static List<string> SplitPath(string command)
@@ -333,21 +333,21 @@ namespace PluginSdk.Commands
         {
             public readonly string Prefix;
             public readonly string Title;
-            public readonly string Description;
+            public readonly CommandText Text;
             public readonly object OwnerKey;
             public readonly List<RegisteredCommand> Commands;
 
             public PendingModule(
                 string prefix,
                 string title,
-                string description,
+                CommandText text,
                 object ownerKey,
                 List<RegisteredCommand> commands
             )
             {
                 Prefix = prefix;
                 Title = title;
-                Description = description;
+                Text = text;
                 OwnerKey = ownerKey;
                 Commands = commands;
             }

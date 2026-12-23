@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using VRage;
 using VRage.Game.ModAPI;
 
 namespace PluginSdk.Commands
@@ -59,13 +60,12 @@ namespace PluginSdk.Commands
         }
 
         /// <summary>The description from the earliest owner still registered.</summary>
-        public string Description
+        public string Description => GetDescription(null);
+
+        public string GetDescription(MyLanguagesEnum? language)
         {
-            get
-            {
-                lock (sync)
-                    return headings.Count > 0 ? headings[0].Description : null;
-            }
+            lock (sync)
+                return headings.Count > 0 ? headings[0].Text.Description(language) : null;
         }
 
         /// <summary>
@@ -108,14 +108,14 @@ namespace PluginSdk.Commands
         /// the first module's heading, and the earliest owner still registered
         /// is the one displayed.
         /// </summary>
-        public void AddHeading(object ownerKey, string title, string description)
+        public void AddHeading(object ownerKey, string title, CommandText text)
         {
             lock (sync)
             {
                 foreach (Heading heading in headings)
                     if (OwnerKeys.Same(heading.OwnerKey, ownerKey))
                         return;
-                headings.Add(new Heading(ownerKey, title ?? Prefix, description));
+                headings.Add(new Heading(ownerKey, title ?? Prefix, text));
             }
         }
 
@@ -239,7 +239,7 @@ namespace PluginSdk.Commands
         /// step so a help screen never mixes two registry states. The command
         /// list is a sorted copy.
         /// </summary>
-        public Overview GetOverview()
+        public Overview GetOverview(MyLanguagesEnum? language)
         {
             var found = new List<RegisteredCommand>();
             string title;
@@ -249,7 +249,7 @@ namespace PluginSdk.Commands
             {
                 root.Collect(found);
                 title = headings.Count > 0 ? headings[0].Title : Prefix;
-                description = headings.Count > 0 ? headings[0].Description : null;
+                description = headings.Count > 0 ? headings[0].Text.Description(language) : null;
                 fallback = defaults.Active;
             }
 
@@ -298,13 +298,13 @@ namespace PluginSdk.Commands
         {
             public readonly object OwnerKey;
             public readonly string Title;
-            public readonly string Description;
+            public readonly CommandText Text;
 
-            public Heading(object ownerKey, string title, string description)
+            public Heading(object ownerKey, string title, CommandText text)
             {
                 OwnerKey = ownerKey;
                 Title = title;
-                Description = description;
+                Text = text;
             }
         }
 
