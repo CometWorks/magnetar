@@ -6,13 +6,18 @@ using VRage.Utils;
 
 namespace MagnetarMod
 {
-    [MySessionComponentDescriptor(MyUpdateOrder.NoUpdate)]
+    [MySessionComponentDescriptor(MyUpdateOrder.AfterSimulation)]
     public sealed class MagnetarModSession : MySessionComponentBase
     {
         private const ushort ChannelId = 48731;
         private const byte ProtocolVersion = 1;
         private const byte ShowMissionScreenPacket = 1;
 
+        private const ushort LanguageChannel = 48735;
+        private const byte LanguageVersion = 1;
+        private const int LanguageCheckInterval = 300;
+        private int ticksUntilLanguageCheck;
+        private byte? reportedLanguage;
         private bool registered;
 
         public override void LoadData()
@@ -22,6 +27,29 @@ namespace MagnetarMod
 
             MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(ChannelId, OnMessage);
             registered = true;
+        }
+
+        public override void UpdateAfterSimulation()
+        {
+            if (ticksUntilLanguageCheck-- > 0)
+                return;
+            ticksUntilLanguageCheck = LanguageCheckInterval - 1;
+
+            var multiplayer = MyAPIGateway.Multiplayer;
+            if (multiplayer == null || multiplayer.IsServer || !multiplayer.MultiplayerActive)
+                return;
+
+            var config = MyAPIGateway.Session?.Config;
+            if (config == null)
+                return;
+
+            byte language = (byte)config.Language;
+            if (language == reportedLanguage)
+                return;
+
+            var report = new byte[] { LanguageVersion, language };
+            if (multiplayer.SendMessageToServer(LanguageChannel, report, true))
+                reportedLanguage = language;
         }
 
         protected override void UnloadData()

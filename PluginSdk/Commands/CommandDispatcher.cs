@@ -207,7 +207,7 @@ namespace PluginSdk.Commands
                     responder,
                     caller,
                     CommandReply
-                        .Error($"{bindError}. Usage: {command.Syntax}")
+                        .Error(command.Text.Usage(caller.Language, command.Syntax, bindError))
                         .WithAuthor(root.Title)
                 );
                 return;
@@ -303,7 +303,7 @@ namespace PluginSdk.Commands
             foreach (CommandRoot root in roots)
             {
                 // Read once so the check and the text use the same value.
-                string description = root.Description;
+                string description = root.GetDescription(caller.Language);
                 string line = string.IsNullOrEmpty(description)
                     ? $"!{root.Prefix}"
                     : $"!{root.Prefix} - {description}";
@@ -325,7 +325,7 @@ namespace PluginSdk.Commands
         {
             // One consistent read of the heading, default and commands, so the screen
             // never mixes two registry states.
-            CommandRoot.Overview overview = root.GetOverview();
+            CommandRoot.Overview overview = root.GetOverview(caller.Language);
             var visible = overview.Commands
                 .Where(c => c.IsVisibleTo(caller.PromoteLevel))
                 .ToList();
@@ -365,9 +365,10 @@ namespace PluginSdk.Commands
 
             foreach (RegisteredCommand c in visible)
             {
-                string line = string.IsNullOrEmpty(c.Description)
+                string description = c.Text.Description(caller.Language);
+                string line = string.IsNullOrEmpty(description)
                     ? $"!{root.Prefix} {string.Join(" ", c.Path)}"
-                    : $"!{root.Prefix} {string.Join(" ", c.Path)} - {c.Description}";
+                    : $"!{root.Prefix} {string.Join(" ", c.Path)} - {description}";
                 lines.Add(line);
             }
 
@@ -418,9 +419,10 @@ namespace PluginSdk.Commands
             ICommandResponder responder
         )
         {
-            var lines = new List<string> { $"Usage: {command.Syntax}" };
-            if (!string.IsNullOrEmpty(command.HelpText))
-                lines.Add(command.HelpText);
+            var lines = new List<string> { command.Text.Usage(caller.Language, command.Syntax) };
+            string help = command.Text.Help(caller.Language);
+            if (!string.IsNullOrEmpty(help))
+                lines.Add(help);
 
             if (TryShowMissionHelp(caller, title, "Command Help", lines))
                 return;
@@ -435,7 +437,7 @@ namespace PluginSdk.Commands
             List<string> lines
         )
         {
-            if (!PluginSdk.MissionScreens.IsHostSenderAvailable)
+            if (caller.IsConsole || !PluginSdk.MissionScreens.IsHostSenderAvailable)
                 return false;
 
             var body = new StringBuilder();
