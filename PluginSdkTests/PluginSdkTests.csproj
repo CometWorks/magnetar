@@ -41,6 +41,8 @@
       AdditionalProperties="Steamworks=$(Steamworks);SteamApiFileName=$(SteamApiFileName)"
     />
     <Compile Include="..\Legacy\Arguments\ServerArguments.cs" Link="ServerArguments.cs" />
+    <Compile Include="..\Legacy\Integration\PlayerLanguageReports.cs" Link="PlayerLanguageReports.cs" />
+    <Compile Include="..\MagnetarMod\src\Data\Scripts\MagnetarMod\MagnetarModSession.cs" Link="MagnetarModSession.cs" />
     <Compile Include="..\Legacy\Commands\CommandReplyRouting.cs" Link="CommandReplyRouting.cs" />
     <Compile
       Include="..\Legacy\Tools\DedicatedLogRetention.cs"

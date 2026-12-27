@@ -1,8 +1,24 @@
 # MagnetarMod
 
-Magnetar's companion world mod provides mission-screen popups, combat region boundaries and the **Magnetar Player Teleporter** for Space Engineers 1. The game loads the definitions, models and scripts from [src](src). For local testing, install that directory as a named local mod and enable it in an offline world. Standalone Magnetar adds the released companion by Workshop ID. Managed clusters load it from their staged mod profile. An unpublished checkout must be staged on both server and clients for multiplayer testing.
+Magnetar's companion world mod provides mission-screen popups, player language reporting, combat region boundaries and the **Magnetar Player Teleporter** for Space Engineers 1. The game loads the definitions, models and scripts from [src](src). For local testing, install that directory as a named local mod and enable it in an offline world. Standalone Magnetar adds the released companion by Workshop ID. Managed clusters load it from their staged mod profile. An unpublished checkout must be staged on both server and clients for multiplayer testing.
 
 Server plugins can use `PluginSdk.MissionScreens` to open a player's local mission screen. The existing secure channel for that feature is `48731`.
+
+## Player language
+
+A multiplayer client sends its configured Space Engineers language on the
+first simulation update and checks for changes every 300 ticks. Only a
+change or a failed send triggers another report. The reliable message on
+secure channel `48735` contains two bytes, version `1` and the
+`MyLanguagesEnum` value from `MyAPIGateway.Session.Config.Language`.
+It contains no account ID or operating system locale.
+
+Magnetar accepts only valid reports from connected clients, using the
+secure callback's sender ID. The server discards the preference on
+disconnect or world unload. Older servers ignore the channel. Clients
+without reporting support get the plugin's default text. See
+[localized commands](../skills/se-dev-plugin-sdk/Commands.md#localized-commands)
+for the PluginSdk lookup and translation API.
 
 ## Combat region boundaries
 

@@ -1,3 +1,4 @@
+using VRage;
 using VRage.Game.ModAPI;
 
 namespace PluginSdk.Commands
@@ -25,6 +26,9 @@ namespace PluginSdk.Commands
         /// console rather than a player.</summary>
         public bool IsConsole { get; }
 
+        /// <summary>Game language reported when this caller was built. Null for console or unknown.</summary>
+        public MyLanguagesEnum? Language { get; }
+
         public CommandCaller(
             ulong steamId,
             long identityId,
@@ -33,6 +37,7 @@ namespace PluginSdk.Commands
             bool isConsole = false
         )
         {
+            Language = isConsole ? null : PlayerLanguages.GetBySteamId(steamId);
             SteamId = steamId;
             IdentityId = identityId;
             Name = name;

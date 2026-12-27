@@ -29,8 +29,7 @@ namespace PluginSdk.Commands
         /// <summary>Command path relative to the root, e.g. <c>["grid","list"]</c>.</summary>
         public IReadOnlyList<string> Path { get; }
 
-        public string Description { get; }
-        public string HelpText { get; }
+        public CommandText Text { get; }
         public MyPromoteLevel MinPromoteLevel { get; }
 
         public Type ModuleType { get; }
@@ -49,8 +48,7 @@ namespace PluginSdk.Commands
             object ownerKey,
             string prefix,
             IReadOnlyList<string> path,
-            string description,
-            string helpText,
+            CommandText text,
             MyPromoteLevel minPromoteLevel,
             Type moduleType,
             MethodInfo method
@@ -60,8 +58,7 @@ namespace PluginSdk.Commands
             OwnerKey = ownerKey ?? throw new ArgumentNullException(nameof(ownerKey));
             Prefix = prefix;
             Path = path;
-            Description = description;
-            HelpText = string.IsNullOrEmpty(helpText) ? description : helpText;
+            Text = text;
             MinPromoteLevel = minPromoteLevel;
             ModuleType = moduleType;
             Method = method;

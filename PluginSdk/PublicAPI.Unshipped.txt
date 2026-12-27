@@ -138,3 +138,15 @@ static PluginSdk.Config.ConfigLookups.Register<TConfig>(string source, PluginSdk
 static PluginSdk.Config.ConfigLookups.Unregister(System.Type configType, string source) -> bool
 virtual PluginSdk.Config.ConfigLookupHandler.Invoke(string query, int limit) -> System.Collections.Generic.IEnumerable<PluginSdk.Config.LookupItem>
 static PluginSdk.Commands.CommandDispatcher.IsPrefix(char c, char prefix) -> bool
+PluginSdk.PlayerLanguages
+static PluginSdk.PlayerLanguages.GetBySteamId(ulong steamId) -> VRage.MyLanguagesEnum?
+static PluginSdk.PlayerLanguages.GetByIdentityId(long identityId) -> VRage.MyLanguagesEnum?
+PluginSdk.Commands.CommandCaller.Language.get -> VRage.MyLanguagesEnum?
+PluginSdk.Commands.CommandContext.Localize(string fallback, System.Collections.Generic.IReadOnlyDictionary<VRage.MyLanguagesEnum, string> translations) -> string
+PluginSdk.Commands.CommandTranslationAttribute
+PluginSdk.Commands.CommandTranslationAttribute.CommandTranslationAttribute(VRage.MyLanguagesEnum language, string description = null, string helpText = null, string usage = null, string argumentError = null) -> void
+PluginSdk.Commands.CommandTranslationAttribute.Language.get -> VRage.MyLanguagesEnum
+PluginSdk.Commands.CommandTranslationAttribute.Description.get -> string
+PluginSdk.Commands.CommandTranslationAttribute.HelpText.get -> string
+PluginSdk.Commands.CommandTranslationAttribute.Usage.get -> string
+PluginSdk.Commands.CommandTranslationAttribute.ArgumentError.get -> string

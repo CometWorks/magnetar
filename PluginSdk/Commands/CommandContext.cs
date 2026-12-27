@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using VRage;
 using VRage.Game;
 using VRageMath;
 
@@ -42,6 +43,14 @@ namespace PluginSdk.Commands
             RawArgs = rawArgs;
             this.responder = responder;
         }
+
+        /// <summary>Resolves reply text for this invocation. Use the result with Respond or any reply factory.</summary>
+        public string Localize(string fallback, IReadOnlyDictionary<MyLanguagesEnum, string> translations) =>
+            Caller.Language is MyLanguagesEnum language
+            && translations != null
+            && translations.TryGetValue(language, out string text)
+                ? text ?? fallback
+                : fallback;
 
         /// <summary>Sends a plain reply to the caller.</summary>
         public void Respond(string text) =>

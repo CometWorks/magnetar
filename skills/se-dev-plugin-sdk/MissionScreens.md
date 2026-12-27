@@ -12,10 +12,10 @@ calling the ModAPI directly. Magnetar therefore ships a companion world mod in
 `MagnetarMod/`:
 
 ```text
-MagnetarMod/Data/Scripts/MagnetarMod/MagnetarModSession.cs
+MagnetarMod/src/Data/Scripts/MagnetarMod/MagnetarModSession.cs
 ```
 
-Enable that folder as a Space Engineers world mod. The dedicated server sends a
+Enable `MagnetarMod/src` as a Space Engineers world mod. The dedicated server sends a
 secure mod message on channel `48731`; the client mod receives it and calls
 `MyAPIGateway.Utilities.ShowMissionScreen` locally.
 
@@ -69,4 +69,5 @@ response later, add a dedicated request/response packet for that workflow.
 Magnetar's generated `!help`, `!prefix`, and `!prefix help <command>` output
 uses mission screens automatically when `MissionScreens` is bound. If the host
 sender is unavailable, the command system falls back to the existing chat
-replies.
+replies. Both paths use the caller's [localized command text](Commands.md#localized-commands).
+Console help always goes to the console responder.
