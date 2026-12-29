@@ -14,9 +14,9 @@ public class HubCatalogTests
     [Fact]
     public void Parses_real_magnetar_hub_catalog()
     {
-        // A real MagnetarHub catalog cache captured from a live instance
+        // A real Magnetar Hub catalog cache captured from a live instance
         // (Sources/Hubs/CometWorks-magnetar-hub.bin, a protobuf-net PluginData[]).
-        var plugins = HubCatalog.ReadFile(FixturePath("magnetar-hub.bin"), "MagnetarHub");
+        var plugins = HubCatalog.ReadFile(FixturePath("magnetar-hub.bin"), "Magnetar Hub");
 
         // The catalog contains many real plugins with sane, non-empty identity.
         Assert.True(plugins.Count >= 5, $"expected several plugins, got {plugins.Count}");
@@ -35,7 +35,7 @@ public class HubCatalogTests
             blockLimits.Tooltip,
             System.StringComparison.OrdinalIgnoreCase
         );
-        Assert.Equal("MagnetarHub", blockLimits.SourceLabel);
+        Assert.Equal("Magnetar Hub", blockLimits.SourceLabel);
         // The Id is the stable key stored into Profile.GitHub.
         Assert.False(string.IsNullOrWhiteSpace(blockLimits.Id));
     }

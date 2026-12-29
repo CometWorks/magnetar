@@ -189,7 +189,7 @@ relevant now: the auto-answer behaviour is spread across `InterfaceClient` and
 different, more specific text than Pulsar's generic "You have a broken Pulsar
 insallation!", and they also write to `Console.Error`, which the upstream `LogFile.Warn`
 does not. They stay. `SetupGameData` likewise keeps its own branch: upstream's prompt
-text is written for the game client (Discord, Plugin Hub snapshots, "click Yes to
+text is written for the game client (Discord, Pulsar Hub snapshots, "click Yes to
 continue") and would be logged verbatim on a server. Only the comments changed, to
 stop citing an exit path that no longer exists.
 

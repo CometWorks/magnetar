@@ -354,7 +354,7 @@ static class Program
         [
             new RemoteHubConfig()
             {
-                Name = "MagnetarHub",
+                Name = "Magnetar Hub",
                 Repo = "CometWorks/magnetar-hub",
                 Branch = "main",
                 Enabled = true,
@@ -375,7 +375,7 @@ static class Program
                 // Pulsar's Updater.GameUpdatePrompt now only exits on an
                 // explicit "No", so it no longer boot-loops an unattended host.
                 // Magnetar still keeps its own branch: that prompt's text is
-                // written for the game client (Discord, Plugin Hub snapshots,
+                // written for the game client (Discord, Pulsar Hub snapshots,
                 // "click Yes to continue") and would be logged verbatim on a
                 // server. This logs the version change and clears the compiled
                 // plugin caches so everything rebuilds for the new game version

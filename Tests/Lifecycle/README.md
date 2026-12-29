@@ -42,7 +42,7 @@ Magnetar config folder). Each case gets a copy, so keep it small:
   `AutoSaveInMinutes` to 0 in the config and in the world's `Sandbox.sbc` and
   `Sandbox_config.sbc`, or autosaves blur the saved checks. The rig sets the
   ports, `LoadWorld`, `IgnoreLastSession` and the timed auto-restart.
-- `magnetar/config.xml`, `magnetar/Sources/sources.xml` with the MagnetarHub
+- `magnetar/config.xml`, `magnetar/Sources/sources.xml` with the Magnetar Hub
   source, and `magnetar/GitHub/` from a server that has run Essentials
   once, so the cases don't download and compile the hub plugins again. The
   rig writes the profile (Essentials and the probe) and the probe's
@@ -64,7 +64,7 @@ Build the branch into an install folder of your own
 `i` uses DS port `port-base + i` and Steam port `port-base + 1000 + i`.
 `--cases` takes comma separated globs of case ids. `--essentials-src <Essentials
 working copy>` compiles Essentials from there as a DevFolder instead of taking
-MagnetarHub's; the cases that need an unreleased Essentials (`cmd-reload`,
+Magnetar Hub's; the cases that need an unreleased Essentials (`cmd-reload`,
 `cmd-fixship`, `cmd-fixshipmodid`) run only with it. The results are in
 `<work>/results.md` and `results.json`, and each case folder keeps its logs.
 A full run takes about 1.5 minutes per case and job.

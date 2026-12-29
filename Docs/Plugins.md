@@ -32,7 +32,7 @@ the dedicated-server data directory. The underscore proves the mod's
 storage. An early `Server successfully started` message alone is not a pass.
 
 Plugins are registered on the
-[MagnetarHub](https://github.com/CometWorks/magnetar-hub). Adding other
+[Magnetar Hub](https://github.com/CometWorks/magnetar-hub). Adding other
 hubs is possible but extends the trust boundary — plugins run unsandboxed native
 code.
 

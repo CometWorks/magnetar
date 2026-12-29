@@ -274,7 +274,7 @@ def main():
     ap.add_argument("--display", default=":1")
     ap.add_argument(
         "--essentials-src",
-        help="Essentials working copy to compile as a DevFolder instead of the MagnetarHub version; "
+        help="Essentials working copy to compile as a DevFolder instead of the Magnetar Hub version; "
         "the cases marked essentials_src need it",
     )
     args = ap.parse_args()

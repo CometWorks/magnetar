@@ -15,7 +15,7 @@ Expectations:
   terminating  ServerControl.Terminating kinds the plugins saw, in order; None = not checked
   reload     start the server again afterwards and expect the world to load
   replies    text each of which some reply to the probe's chat commands contains
-  essentials_src  the case needs an Essentials newer than MagnetarHub's (run.py --essentials-src)
+  essentials_src  the case needs an Essentials newer than Magnetar Hub's (run.py --essentials-src)
   jit_profile  the runtime's JIT profile must land in the data folder and not change in the DS folder
 """
 

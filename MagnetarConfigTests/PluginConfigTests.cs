@@ -84,7 +84,7 @@ public class PluginConfigTests : IDisposable
             path,
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<SourcesConfig>\n"
-                + "  <RemoteHubSources><RemoteHub><Name>MagnetarHub</Name></RemoteHub></RemoteHubSources>\n"
+                + "  <RemoteHubSources><RemoteHub><Name>Magnetar Hub</Name></RemoteHub></RemoteHubSources>\n"
                 + "  <LocalPluginSources />\n"
                 + "</SourcesConfig>\n"
         );
@@ -95,7 +95,7 @@ public class PluginConfigTests : IDisposable
         doc.Save(new AtomicFile());
 
         string xml = File.ReadAllText(path);
-        Assert.Contains("MagnetarHub", xml); // hub preserved
+        Assert.Contains("Magnetar Hub", xml); // hub preserved
         Assert.Contains("<Folder>/src/my-plugin</Folder>", xml);
         Assert.Contains("<Enabled>true</Enabled>", xml);
     }
@@ -163,7 +163,7 @@ public class PluginConfigTests : IDisposable
             path,
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<SourcesConfig>\n"
-                + "  <RemoteHubSources><RemoteHub><Name>MagnetarHub</Name><Repo>CometWorks/magnetar-hub</Repo>"
+                + "  <RemoteHubSources><RemoteHub><Name>Magnetar Hub</Name><Repo>CometWorks/magnetar-hub</Repo>"
                 + "<Branch>main</Branch><LastCheck>2026-07-11T18:55:51Z</LastCheck><Hash>abc123</Hash>"
                 + "<Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub></RemoteHubSources>\n"
                 + "</SourcesConfig>\n"
