@@ -197,6 +197,7 @@ namespace PluginSdk.Tests
             MissionScreens.Bind((id, content) =>
             {
                 Assert.Equal(IdentityId, id);
+                Assert.Null(content.OkButtonCaption);
                 screens.Add(content.ScreenDescription.Replace("\r", "").TrimEnd());
                 return true;
             }, null, null);
@@ -222,9 +223,9 @@ namespace PluginSdk.Tests
             Assert.Null(Caller(console: true).Language);
             Assert.Equal("Hello\nHello Sam", Run("!demo greet Sam", console: true));
             Report(MyLanguagesEnum.French);
-            Assert.Equal("Usage: !demo greet <name>\nSaluer", Run("!demo help greet"));
+            Assert.Equal("Utilisation : !demo greet <name>\nSaluer", Run("!demo help greet"));
             Report(MyLanguagesEnum.Japanese);
-            Assert.Equal("Usage: !demo greet <name>\nGreet someone", Run("!demo help greet"));
+            Assert.Equal("使い方: !demo greet <name>\nGreet someone", Run("!demo help greet"));
             Assert.Equal("Hello\nHello Sam", Run("!demo greet Sam"));
         }
 
@@ -245,6 +246,63 @@ namespace PluginSdk.Tests
             MissionScreens.Bind((id, content) => false, null, null);
             Assert.Equal("Benutzung: !wait <Sekunden>\nWarten", Run("!help wait"));
             Assert.Contains("Benutzung: !wait <Sekunden>", Run("!wait invalid"));
+        }
+
+        [CommandRoot("plain")]
+        public sealed class Untranslated : CommandModule
+        {
+            [Command("set")]
+            [Permission(MyPromoteLevel.None)]
+            public void Set(int amount) { }
+
+            [Command("name")]
+            [Permission(MyPromoteLevel.None)]
+            public void Name(string text) => throw new InvalidOperationException("{0} boom");
+
+            [Command("admin")]
+            public void Admin() { }
+        }
+
+        [Fact]
+        public void BuiltInMessagesFollowLanguage_WithoutPluginTranslations()
+        {
+            registry.RegisterModule(typeof(Untranslated), "owner");
+            Report(MyLanguagesEnum.German);
+            Assert.Equal("Unbekannter Befehl. Versuche !plain help", Run("!plain nope"));
+            Assert.Equal("Du hast keine Berechtigung, diesen Befehl zu verwenden.", Run("!plain admin"));
+            Assert.Equal("Befehl nicht gefunden: !plain nope", Run("!plain help nope"));
+            Assert.Equal("Befehl fehlgeschlagen: {0} boom", Run("!plain name x"));
+            Assert.Equal("fehlendes Argument <amount>. Benutzung: !plain set <amount>", Run("!plain set"));
+            Assert.Equal("'{1}' ist kein gültiger Wert (Ganzzahl) für <amount>. Benutzung: !plain set <amount>",
+                Run("!plain set {1}"));
+            Assert.Equal("unerwartetes Argument 'b' (Text mit Leerzeichen in Anführungszeichen setzen). "
+                + "Benutzung: !plain name <text>", Run("!plain name a b"));
+            Assert.EndsWith("Gib !plain help <command> ein, um Details zu sehen.", Run("!plain"));
+            string global = Run("!help");
+            Assert.StartsWith("=== Serverbefehle ===", global);
+            Assert.EndsWith("oder seine Unterbefehle anzuzeigen.", global);
+            Assert.Equal("Hilfe", replies[0].Author);
+
+            Report(MyLanguagesEnum.ChineseChina);
+            Assert.Equal("缺少参数 <amount>。 用法：!plain set <amount>", Run("!plain set"));
+            Assert.Equal("missing argument <amount>. Usage: !plain set <amount>", Run("!plain set", console: true));
+        }
+
+        [Fact]
+        public void EveryGameLanguageHasEveryBuiltInMessage()
+        {
+            foreach (MyLanguagesEnum language in Enum.GetValues(typeof(MyLanguagesEnum)))
+            foreach (CommandMessage message in Enum.GetValues(typeof(CommandMessage)))
+            {
+                string text = CommandMessages.Get(language, message);
+                Assert.False(string.IsNullOrWhiteSpace(text));
+                string english = CommandMessages.Get(null, message);
+                for (int i = 0; i < 3; i++)
+                    Assert.Equal(english.Contains($"{{{i}}}"), text.Contains($"{{{i}}}"));
+                // A missing table would silently fall back to English
+                if (message == CommandMessage.NoPermission && language != MyLanguagesEnum.English)
+                    Assert.NotEqual(english, text);
+            }
         }
 
         [CommandRoot("demo", "Other", "Replacement")]

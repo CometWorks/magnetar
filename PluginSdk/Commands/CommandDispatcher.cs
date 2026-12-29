@@ -130,7 +130,7 @@ namespace PluginSdk.Commands
             if (!registry.TryGetRoot(prefix, out CommandRoot root))
             {
                 if (expanded)
-                    Reply(responder, caller, CommandReply.Error("Alias target is unavailable. Ask an administrator to check the configured command alias."));
+                    Reply(responder, caller, CommandReply.Error(CommandMessages.Get(caller.Language, CommandMessage.AliasUnavailable)));
                 return expanded;
             }
 
@@ -163,7 +163,7 @@ namespace PluginSdk.Commands
                     responder,
                     caller,
                     CommandReply
-                        .Error($"Unknown command. Try !{root.Prefix} help")
+                        .Error(CommandMessages.Format(caller.Language, CommandMessage.UnknownCommand, $"!{root.Prefix} help"))
                         .WithAuthor(root.Title)
                 );
                 return true;
@@ -175,7 +175,7 @@ namespace PluginSdk.Commands
                     responder,
                     caller,
                     CommandReply
-                        .Error("You do not have permission to use that command.")
+                        .Error(CommandMessages.Get(caller.Language, CommandMessage.NoPermission))
                         .WithAuthor(root.Title)
                 );
                 return true;
@@ -198,6 +198,7 @@ namespace PluginSdk.Commands
                 !ArgumentBinder.TryBind(
                     command.Parameters,
                     args,
+                    caller.Language,
                     out object[] values,
                     out string bindError
                 )
@@ -238,7 +239,9 @@ namespace PluginSdk.Commands
                 Reply(
                     responder,
                     caller,
-                    CommandReply.Error($"Command failed: {actual.Message}").WithAuthor(root.Title)
+                    CommandReply
+                        .Error(CommandMessages.Format(caller.Language, CommandMessage.CommandFailed, actual.Message))
+                        .WithAuthor(root.Title)
                 );
             }
         }
@@ -280,7 +283,9 @@ namespace PluginSdk.Commands
 
         private void SendGlobalHelp(CommandCaller caller, ICommandResponder responder)
         {
-            const string author = "Help";
+            string author = CommandMessages.Get(caller.Language, CommandMessage.HelpAuthor);
+            string title = CommandMessages.Get(caller.Language, CommandMessage.GlobalHelpTitle);
+            string heading = CommandMessages.Get(caller.Language, CommandMessage.ServerCommands);
 
             var roots = registry
                 .EnumerateRoots()
@@ -288,12 +293,12 @@ namespace PluginSdk.Commands
                 .OrderBy(r => r.Prefix, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var lines = new List<string> { "=== Server Commands ===" };
+            var lines = new List<string> { $"=== {heading} ===" };
 
             if (roots.Count == 0)
             {
-                lines.Add("No server commands available");
-                if (TryShowMissionHelp(caller, "Magnetar Help", "Server Commands", lines))
+                lines.Add(CommandMessages.Get(caller.Language, CommandMessage.NoCommands));
+                if (TryShowMissionHelp(caller, title, heading, lines))
                     return;
 
                 ReplyLines(responder, caller, author, lines);
@@ -310,8 +315,8 @@ namespace PluginSdk.Commands
                 lines.Add(line);
             }
 
-            lines.Add("Type a command to run it or list its sub-commands.");
-            if (TryShowMissionHelp(caller, "Magnetar Help", "Server Commands", lines))
+            lines.Add(CommandMessages.Get(caller.Language, CommandMessage.GlobalFooter));
+            if (TryShowMissionHelp(caller, title, heading, lines))
                 return;
 
             ReplyLines(responder, caller, author, lines);
@@ -342,12 +347,13 @@ namespace PluginSdk.Commands
                         responder,
                         caller,
                         CommandReply
-                            .Error("You do not have permission to use that command.")
+                            .Error(CommandMessages.Get(caller.Language, CommandMessage.NoPermission))
                             .WithAuthor(overview.Title)
                     );
                 return;
             }
 
+            string objective = CommandMessages.Get(caller.Language, CommandMessage.CommandOverview);
             string header = string.IsNullOrEmpty(overview.Description)
                 ? $"=== {overview.Title} ==="
                 : $"=== {overview.Title} - {overview.Description} ===";
@@ -355,8 +361,8 @@ namespace PluginSdk.Commands
 
             if (visible.Count == 0)
             {
-                lines.Add("No server commands available");
-                if (TryShowMissionHelp(caller, overview.Title, "Command Overview", lines))
+                lines.Add(CommandMessages.Get(caller.Language, CommandMessage.NoCommands));
+                if (TryShowMissionHelp(caller, overview.Title, objective, lines))
                     return;
 
                 ReplyLines(responder, caller, overview.Title, lines);
@@ -372,8 +378,8 @@ namespace PluginSdk.Commands
                 lines.Add(line);
             }
 
-            lines.Add($"Type !{root.Prefix} help <command> for details.");
-            if (TryShowMissionHelp(caller, overview.Title, "Command Overview", lines))
+            lines.Add(CommandMessages.Format(caller.Language, CommandMessage.OverviewFooter, $"!{root.Prefix} help <command>"));
+            if (TryShowMissionHelp(caller, overview.Title, objective, lines))
                 return;
 
             ReplyLines(responder, caller, overview.Title, lines);
@@ -403,7 +409,8 @@ namespace PluginSdk.Commands
                     responder,
                     caller,
                     CommandReply
-                        .Error($"No such command: !{root.Prefix} {string.Join(" ", path)}")
+                        .Error(CommandMessages.Format(caller.Language, CommandMessage.NoSuchCommand,
+                            $"!{root.Prefix} {string.Join(" ", path)}"))
                         .WithAuthor(title)
                 );
                 return;
@@ -424,7 +431,7 @@ namespace PluginSdk.Commands
             if (!string.IsNullOrEmpty(help))
                 lines.Add(help);
 
-            if (TryShowMissionHelp(caller, title, "Command Help", lines))
+            if (TryShowMissionHelp(caller, title, CommandMessages.Get(caller.Language, CommandMessage.CommandHelp), lines))
                 return;
 
             ReplyLines(responder, caller, title, lines);
@@ -449,8 +456,7 @@ namespace PluginSdk.Commands
                 screenTitle,
                 null,
                 currentObjective,
-                body.ToString(),
-                "Close"
+                body.ToString()
             );
         }
 

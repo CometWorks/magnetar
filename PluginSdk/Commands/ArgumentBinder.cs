@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
+using VRage;
 
 namespace PluginSdk.Commands
 {
@@ -17,6 +18,7 @@ namespace PluginSdk.Commands
         public static bool TryBind(
             ParameterInfo[] parameters,
             IReadOnlyList<string> args,
+            MyLanguagesEnum? language,
             out object[] values,
             out string error
         )
@@ -38,8 +40,7 @@ namespace PluginSdk.Commands
                     {
                         if (!TryConvert(args[argIndex], elementType, out object element))
                         {
-                            error =
-                                $"'{args[argIndex]}' is not a valid {FriendlyTypeName(elementType)} for <{p.Name}>";
+                            error = InvalidArgument(language, args[argIndex], elementType, p);
                             return false;
                         }
                         array.SetValue(element, j);
@@ -52,8 +53,7 @@ namespace PluginSdk.Commands
                 {
                     if (!TryConvert(args[argIndex], p.ParameterType, out object value))
                     {
-                        error =
-                            $"'{args[argIndex]}' is not a valid {FriendlyTypeName(p.ParameterType)} for <{p.Name}>";
+                        error = InvalidArgument(language, args[argIndex], p.ParameterType, p);
                         return false;
                     }
                     values[i] = value;
@@ -65,7 +65,7 @@ namespace PluginSdk.Commands
                 }
                 else
                 {
-                    error = $"missing argument <{p.Name}>";
+                    error = CommandMessages.Format(language, CommandMessage.MissingArgument, p.Name);
                     return false;
                 }
             }
@@ -73,19 +73,33 @@ namespace PluginSdk.Commands
             // Dropping the rest would run "remove Big Ship" on "Big"
             if (argIndex < args.Count)
             {
-                error = $"unexpected argument '{args[argIndex]}'";
+                error = CommandMessages.Format(language, CommandMessage.UnexpectedArgument, args[argIndex]);
                 if (Array.Exists(parameters, p => p.ParameterType == typeof(string)))
-                    error += " (put text with spaces in quotes)";
+                    error += " " + CommandMessages.Get(language, CommandMessage.QuoteHint);
                 return false;
             }
 
             return true;
         }
 
+        private static string InvalidArgument(
+            MyLanguagesEnum? language,
+            string value,
+            Type type,
+            ParameterInfo parameter
+        ) =>
+            CommandMessages.Format(
+                language,
+                CommandMessage.InvalidArgument,
+                value,
+                FriendlyTypeName(type, language),
+                parameter.Name
+            );
+
         public static bool IsParamsArray(ParameterInfo p) =>
             p.ParameterType.IsArray && p.IsDefined(typeof(ParamArrayAttribute), false);
 
-        public static string FriendlyTypeName(Type type)
+        private static string FriendlyTypeName(Type type, MyLanguagesEnum? language)
         {
             if (type.IsEnum)
                 return type.Name;
@@ -99,13 +113,11 @@ namespace PluginSdk.Commands
                 || type == typeof(byte)
                 || type == typeof(sbyte)
             )
-                return "integer";
+                return CommandMessages.Get(language, CommandMessage.Integer);
             if (type == typeof(float) || type == typeof(double) || type == typeof(decimal))
-                return "number";
+                return CommandMessages.Get(language, CommandMessage.Number);
             if (type == typeof(bool))
                 return "true/false";
-            if (type == typeof(string))
-                return "text";
             return type.Name;
         }
 
