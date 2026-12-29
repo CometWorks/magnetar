@@ -9,7 +9,7 @@ namespace Magnetar.Config.Ui;
 
 /// <summary>
 /// Manages the instance's plugin catalog <em>sources</em> — the remote GitHub hubs
-/// (e.g. MagnetarHub), single remote plugin repos, and local hub folders that
+/// (e.g. Magnetar Hub), single remote plugin repos, and local hub folders that
 /// Magnetar scans for available plugins. Edits <c>Sources/sources.xml</c> in place
 /// via the same upsert approach as the rest of the tool, preserving every field
 /// Magnetar manages itself (LastCheck, Hash). Press SPACE to toggle a source.

@@ -34,7 +34,7 @@ Tests/ReleaseAsserts/run.py --work <work> \
 ```
 
 A case is `label=<Magnetar install>,<linux-compat>`, where `<linux-compat>`
-is a working copy loaded as a DevFolder or `hub` for MagnetarHub's build. The
+is a working copy loaded as a DevFolder or `hub` for Magnetar Hub's build. The
 linux-compat DevFolder needs `linux-dependencies/dist/se1-dependencies.tar.gz`
 and `linux-native-wrappers/build` two levels up, as its `ServerPlugin.xml`
 says. Case `i` uses DS port `port-base + i`. `--github-cache` takes a

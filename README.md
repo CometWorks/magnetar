@@ -26,7 +26,7 @@ Pulsar's own, plus Magnetar's server-specific flags (`-daemon`, `-config`,
 `-ds64`, consent control, …); client-only options do not apply. Configuration,
 profile and source files use Pulsar's current formats.
 
-You can register new plugins by making PRs to the [MagnetarHub](https://github.com/CometWorks/magnetar-hub).
+You can register new plugins by making PRs to the [Magnetar Hub](https://github.com/CometWorks/magnetar-hub).
 
 ## Control plane — Quasar
 

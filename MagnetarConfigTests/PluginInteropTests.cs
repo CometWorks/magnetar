@@ -142,7 +142,7 @@ public class PluginInteropTests
             profile.Save(new AtomicFile());
 
             PluginSourcesDocument sources = PluginSourcesDocument.Open(dir);
-            sources.AddRemoteHub("MagnetarHub", "CometWorks/magnetar-hub", "main");
+            sources.AddRemoteHub("Magnetar Hub", "CometWorks/magnetar-hub", "main");
             sources.Save(new AtomicFile());
 
             string binDir = Path.GetDirectoryName(sharedDll);

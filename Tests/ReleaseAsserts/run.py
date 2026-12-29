@@ -96,7 +96,7 @@ def prepare(args, case_dir: Path, linux_compat: str, index: int) -> None:
     ET.SubElement(sources, "ShowWarning").text = "false"
     hub = ET.SubElement(ET.SubElement(sources, "RemoteHubSources"), "RemoteHub")
     for key, value in (
-        ("Name", "MagnetarHub"),
+        ("Name", "Magnetar Hub"),
         ("Repo", "CometWorks/magnetar-hub"),
         ("Branch", "main"),
         ("Enabled", "true"),

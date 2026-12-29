@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 PROBE = HERE / "Probe"
 WORLD = "LifecycleTest"
 ESSENTIALS_ID = "DF09925B-6D53-41F2-899C-CA6214B5DD6F"
-# An Essentials working copy to compile as a DevFolder instead of the MagnetarHub
+# An Essentials working copy to compile as a DevFolder instead of the Magnetar Hub
 # version (run.py --essentials-src), for cases that need an unreleased Essentials.
 ESSENTIALS_SRC = None
 LAUNCHERS = ("magnetarinterim.bin", "magnetarinterim.exe", "magnetarlegacy.exe")

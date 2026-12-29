@@ -29,7 +29,7 @@ internal sealed class HubPluginInfo
     public string[] DependencyIds = Array.Empty<string>();
     public HubPluginKind Kind = HubPluginKind.Unknown;
     public string RepoId; // GitHubPlugin.RepoId, e.g. "CometWorks/block-limits" (for display / links)
-    public string SourceLabel; // hub source Name (e.g. "MagnetarHub") or the .bin file stem
+    public string SourceLabel; // hub source Name (e.g. "Magnetar Hub") or the .bin file stem
 }
 
 /// <summary>

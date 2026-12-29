@@ -296,7 +296,7 @@ Changes apply the next time the server starts.
   sources **plus** your registered dev folders (marked `- dev folder`), with an
   author/tagline/description pane. Toggling a hub plugin on pulls in its declared
   dependencies automatically.
-- **Plugin Sources** — add / remove / enable the hub catalogs (e.g. MagnetarHub),
+- **Plugin Sources** — add / remove / enable the hub catalogs (e.g. Magnetar Hub),
   single remote plugin repos, and local manifest folders.
 - **Plugin Profiles** — named presets of the enabled set, stored one file per
   profile under `Profiles/`. **Load** applies a preset to the active set,
