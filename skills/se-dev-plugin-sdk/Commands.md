@@ -214,8 +214,12 @@ public sealed class Greetings : CommandModule
   help or description. Paths, aliases, permissions and binding stay the same.
 - `usage` supplies the complete usage line for help and binding errors.
   `argumentError` replaces the binder's explanation for this command.
-  Omit either to keep its generated default. Other built-in messages and
-  mission-screen labels keep their existing wording.
+  Omit either to keep its generated default.
+- Since Magnetar 2.4.3.19 the host translates its own messages into every game
+  language: unknown command, missing permission, argument errors, the generated
+  `Usage:` line, help headings and footers. This needs no attribute, so set
+  `argumentError` only for wording specific to the command. The console and
+  players without a reported language get English.
 - `Context.Localize` accepts an `IReadOnlyDictionary<MyLanguagesEnum, string>`.
   Supply it in code or populate it from plugin resources. A missing entry,
   null translation or unknown language returns the first argument. Pass

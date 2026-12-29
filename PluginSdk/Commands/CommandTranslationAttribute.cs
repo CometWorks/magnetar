@@ -74,11 +74,11 @@ namespace PluginSdk.Commands
         internal string Usage(MyLanguagesEnum? language, string syntax, string bindError = null)
         {
             var text = Find(language);
-            string usage = text?.Usage ?? $"Usage: {syntax}";
+            string usage = text?.Usage ?? CommandMessages.Format(language, CommandMessage.Usage, syntax);
             if (bindError == null)
                 return usage;
 
-            string error = text?.ArgumentError ?? $"{bindError}.";
+            string error = text?.ArgumentError ?? bindError + CommandMessages.SentenceEnd(language);
             return $"{error} {usage}";
         }
     }
