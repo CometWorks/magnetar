@@ -4,7 +4,7 @@
   <TransparentMaterials>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionDefault</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Default_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Default_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -12,7 +12,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionAura</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Aura_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Aura_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -20,7 +20,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionOrganic</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Organic_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Organic_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -28,7 +28,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionRain</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Rain_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Rain_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -36,7 +36,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionDots</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Dots_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Dots_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -44,7 +44,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionDisco</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Disco_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Disco_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -52,7 +52,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionNoise</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Noise_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Noise_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -60,7 +60,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionHexagon</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Hexagon_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Hexagon_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -68,7 +68,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionLines</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Lines_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Lines_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -76,7 +76,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionDigital</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Digital_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Digital_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -84,7 +84,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionGloura</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Gloura_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Gloura_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -92,7 +92,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionClang</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Clang_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Clang_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -100,7 +100,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionVoronoi</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Voronoi_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Voronoi_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -108,7 +108,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionRestricted</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Restricted_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Restricted_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -116,7 +116,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionKeenSWH</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_KeenSWH_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_KeenSWH_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
@@ -124,7 +124,7 @@
     </TransparentMaterial>
     <TransparentMaterial>
       <Id><TypeId>TransparentMaterialDefinition</TypeId><SubtypeId>MagnetarRegionDisabled</SubtypeId></Id>
-      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Disabled_alphamask.DDS</Texture>
+      <Texture>Textures\Models\Environment\SafeZone\SafeZoneShield_Disabled_alphamask.dds</Texture>
       <CanBeAffectedByOtherLights>false</CanBeAffectedByOtherLights>
       <AlphaSaturation>1</AlphaSaturation>
       <Reflectivity>0</Reflectivity>
