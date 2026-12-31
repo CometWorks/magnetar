@@ -46,6 +46,17 @@ namespace PluginSdk.Commands
         /// Defaults to <see cref="Description"/> when null.</summary>
         public string HelpText { get; }
 
+        /// <summary>Replaces the generated usage line, including its <c>Usage:</c>
+        /// label. A <see cref="CommandTranslationAttribute"/> for the player's
+        /// language takes precedence. Null uses the generated line.</summary>
+        public string Usage { get; set; }
+
+        /// <summary>Replaces the generated explanation when the arguments don't
+        /// match the handler; the usage line follows it. A
+        /// <see cref="CommandTranslationAttribute"/> for the player's language takes
+        /// precedence. Null uses the generated explanation.</summary>
+        public string ArgumentError { get; set; }
+
         public CommandAttribute(string command, string description = null, string helpText = null)
         {
             Command = command;

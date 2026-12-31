@@ -28,7 +28,8 @@ namespace PluginSdk.Commands
         /// <summary>Font name, a <see cref="MyFontEnum"/> constant.</summary>
         public string Font { get; }
 
-        /// <summary>Sender label, or <c>null</c> to use the command root title.</summary>
+        /// <summary>Sender label, or <c>null</c> to use the title of the
+        /// module that registered the command.</summary>
         public string Author { get; }
 
         /// <summary><c>true</c> to send to all players; otherwise only the caller.</summary>

@@ -150,3 +150,7 @@ PluginSdk.Commands.CommandTranslationAttribute.Description.get -> string
 PluginSdk.Commands.CommandTranslationAttribute.HelpText.get -> string
 PluginSdk.Commands.CommandTranslationAttribute.Usage.get -> string
 PluginSdk.Commands.CommandTranslationAttribute.ArgumentError.get -> string
+PluginSdk.Commands.CommandAttribute.ArgumentError.get -> string
+PluginSdk.Commands.CommandAttribute.ArgumentError.set -> void
+PluginSdk.Commands.CommandAttribute.Usage.get -> string
+PluginSdk.Commands.CommandAttribute.Usage.set -> void

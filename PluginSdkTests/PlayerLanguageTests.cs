@@ -215,7 +215,7 @@ namespace PluginSdk.Tests
             Report(MyLanguagesEnum.German);
             Assert.Equal("Hallo\nHallo Sam", Run("!demo greet Sam"));
             Assert.Equal(Color.Yellow, replies[0].Color);
-            Assert.Equal("demo", replies[0].Author);
+            Assert.Equal("Demo", replies[0].Author);
             Assert.False(replies[0].Broadcast);
             Assert.Equal("Host", replies[1].Author);
             Assert.Equal(MyFontEnum.Blue, replies[1].Font);
@@ -303,6 +303,97 @@ namespace PluginSdk.Tests
                 if (message == CommandMessage.NoPermission && language != MyLanguagesEnum.English)
                     Assert.NotEqual(english, text);
             }
+        }
+
+        [CommandRoot("demo", "Defaults")]
+        public sealed class CommandDefaults : CommandModule
+        {
+            [Command("ban", Usage = "Usage: !demo ban <player> [30m]", ArgumentError = "Give a player.")]
+            [CommandTranslation(MyLanguagesEnum.German, usage: "Benutzung: !demo ban <Spieler>",
+                argumentError: "Bitte einen Spieler angeben.")]
+            [CommandTranslation(MyLanguagesEnum.French, "Bannir", argumentError: "Indiquez un joueur.")]
+            [Permission(MyPromoteLevel.None)]
+            public void Ban(string player) { }
+
+            [Command("kick", ArgumentError = "Give a player.")]
+            [Permission(MyPromoteLevel.None)]
+            public void Kick(string player) { }
+        }
+
+        [Fact]
+        public void CommandDefaultsApplyBetweenTranslationAndGeneratedText()
+        {
+            registry.RegisterModule(typeof(CommandDefaults), "other");
+            const string fallback = "Give a player. Usage: !demo ban <player> [30m]";
+            Assert.Equal(fallback, Run("!demo ban"));
+            Report(MyLanguagesEnum.German);
+            Assert.Equal("Bitte einen Spieler angeben. Benutzung: !demo ban <Spieler>", Run("!demo ban"));
+            Assert.Equal("Give a player. Benutzung: !demo kick <player>", Run("!demo kick"));
+            Assert.Equal(fallback, Run("!demo ban", console: true));
+            Report(MyLanguagesEnum.French);
+            Assert.Equal("Indiquez un joueur. Usage: !demo ban <player> [30m]", Run("!demo ban"));
+            Report(MyLanguagesEnum.Japanese);
+            Assert.Equal(fallback, Run("!demo ban a b"));
+            Assert.Equal("Usage: !demo ban <player> [30m]", Run("!demo help ban"));
+        }
+
+        [CommandRoot("demo", "Second")]
+        public sealed class SecondPlugin : CommandModule
+        {
+            [Command("", "Default")]
+            public void Default() { }
+
+            [Command("lines")]
+            [Permission(MyPromoteLevel.None)]
+            public IEnumerable<string> Lines()
+            {
+                Context.Respond("plain");
+                Context.Respond("colour", Color.Red);
+                Context.Respond(CommandReply.Ok("reply"));
+                Context.Respond(CommandReply.Ok("own").WithAuthor("Own"));
+                return new[] { "item" };
+            }
+
+            [Command("fail")]
+            [Permission(MyPromoteLevel.None)]
+            public void Fail(int number) => throw new InvalidOperationException("boom");
+
+            [Command("admin")]
+            public void Admin() { }
+        }
+
+        private string[] Authors(string message)
+        {
+            Run(message);
+            return replies.Select(r => r.Author).Distinct().ToArray();
+        }
+
+        [Fact]
+        public void RepliesAreSignedByTheModuleThatRegisteredTheCommand()
+        {
+            registry.RegisterModule(typeof(SecondPlugin), "other");
+            registry.RegisterModule(typeof(Untranslated), "other");
+            Assert.Equal(new[] { "Second", "Own" }, Authors("!demo lines"));
+            foreach (string message in new[] { "!demo fail 1", "!demo fail", "!demo admin", "!demo help fail" })
+                Assert.Equal(new[] { "Second" }, Authors(message));
+            Assert.Equal(new[] { "Demo", "Host" }, Authors("!demo greet Sam"));
+
+            // These belong to no module, or would reveal a hidden command's owner
+            foreach (string message in new[] { "!demo nope", "!demo", "!demo help", "!demo help nope", "!demo help admin" })
+                Assert.Equal(new[] { "Demo" }, Authors(message));
+
+            // No title: the prefix, as before
+            Assert.Equal(new[] { "plain" }, Authors("!plain name x"));
+
+            var titles = new List<string>();
+            MissionScreens.Bind((id, content) =>
+            {
+                titles.Add(content.ScreenTitle);
+                return true;
+            }, null, null);
+            Run("!demo help fail");
+            Run("!demo");
+            Assert.Equal(new[] { "Second", "Demo" }, titles);
         }
 
         [CommandRoot("demo", "Other", "Replacement")]

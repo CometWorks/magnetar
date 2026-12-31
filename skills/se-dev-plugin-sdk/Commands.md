@@ -116,8 +116,8 @@ registrar installed) throws `InvalidOperationException`.
 
 | Type | Role |
 |---|---|
-| `[CommandRoot(prefix, title?, description?)]` | Class attribute on a `CommandModule`. Chooses the `!prefix` and the overview title (shown as the sender of the built-in overview/help/error replies). |
-| `[Command("path", description?, helpText?)]` | Method attribute. The path is split on spaces into a nested command (`"grid list"` → `!ess grid list`). |
+| `[CommandRoot(prefix, title?, description?)]` | Class attribute on a `CommandModule`. Chooses the `!prefix` and the overview title, which also signs every reply to the module's commands. |
+| `[Command("path", description?, helpText?)]` | Method attribute. The path is split on spaces into a nested command (`"grid list"` → `!ess grid list`). Optional properties: `Usage`, `ArgumentError`. |
 | `[Permission(MyPromoteLevel)]` | Minimum level to run the command. **Absent ⇒ `Admin`** — forgetting it fails safe, not open. |
 | `CommandModule` | Base class. A fresh instance is created per call; `Context` is set before the handler runs. Keep modules stateless. |
 | `CommandContext Context` | Per-call environment: `Caller`, `Args`, `RawArgs`, `Prefix`, and `Respond(...)`. |
@@ -214,7 +214,19 @@ public sealed class Greetings : CommandModule
   help or description. Paths, aliases, permissions and binding stay the same.
 - `usage` supplies the complete usage line for help and binding errors.
   `argumentError` replaces the binder's explanation for this command.
-  Omit either to keep its generated default.
+  Omit either to use the command's own default, then the generated text.
+- `Usage` and `ArgumentError` on `[Command]` are those defaults, for players
+  whose language has no translation and for the console. They replace the
+  generated text in every such language, so set them only when the generated
+  text would mislead. New in PluginSdk contract 1.6 (Magnetar 2.4.3.20); guard
+  them with `#if PLUGIN_SDK_1_6` when the plugin must build on older hosts:
+
+  ```csharp
+  [Command("ban", "Ban a player",
+      Usage = "Usage: !demo ban <player> [30m|2h|7d] [reason]",
+      ArgumentError = "Give a player, then an optional duration.")]
+  ```
+
 - Since Magnetar 2.4.3.19 the host translates its own messages into every game
   language: unknown command, missing permission, argument errors, the generated
   `Usage:` line, help headings and footers. This needs no attribute, so set
@@ -264,10 +276,14 @@ message, plus the **author** label shown as the sender.
   `WithColor`) for any RGB value.
 - `Font` accepts a `VRage.Game.MyFontEnum` constant (`White`, `Red`, `Green`,
   `Blue`, `DarkBlue`, ...).
-- `Author` is the sender label. When you don't set it, your handler's replies
-  default to the **prefix** (e.g. `ess`), while the built-in overview/help/error
-  replies use the root **title** (e.g. `Essentials`). Override per reply with
-  `WithAuthor`. If no author is set at all, the host shows `Server`.
+- `Author` is the sender label. When you don't set it, a reply to a command is
+  signed with the **title** of the module that registered it (e.g. `Essentials`),
+  or the prefix when the module has no title. This covers your handler's replies
+  and the built-in usage, argument, permission and failure replies, also when
+  several plugins share the prefix. Overviews and unknown-command replies belong
+  to no single module and use the title of the first plugin registered on the
+  prefix. Override per reply with `WithAuthor`. Before Magnetar 2.4.3.20,
+  handler replies were signed with the prefix.
 
 `Broadcast` replies go to every player; otherwise the reply is private to the
 caller. Set it fluently with `AsBroadcast()` (defaults to `true`).

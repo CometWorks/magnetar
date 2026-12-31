@@ -35,7 +35,8 @@ namespace PluginSdk.Commands
         public string Prefix { get; }
 
         /// <summary>Human-readable title shown in the overview and used as the
-        /// default chat author for replies. Defaults to <see cref="Prefix"/>.</summary>
+        /// default chat author for replies to this module's commands, including the
+        /// built-in error and usage replies. Defaults to <see cref="Prefix"/>.</summary>
         public string Title { get; }
 
         /// <summary>Optional one-line description shown in the overview header.</summary>
