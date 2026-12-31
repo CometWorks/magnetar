@@ -176,7 +176,7 @@ namespace PluginSdk.Commands
                     caller,
                     CommandReply
                         .Error(CommandMessages.Get(caller.Language, CommandMessage.NoPermission))
-                        .WithAuthor(root.Title)
+                        .WithAuthor(command.Title)
                 );
                 return true;
             }
@@ -209,7 +209,7 @@ namespace PluginSdk.Commands
                     caller,
                     CommandReply
                         .Error(command.Text.Usage(caller.Language, command.Syntax, bindError))
-                        .WithAuthor(root.Title)
+                        .WithAuthor(command.Title)
                 );
                 return;
             }
@@ -219,7 +219,8 @@ namespace PluginSdk.Commands
                 root.Prefix,
                 args,
                 string.Join(" ", args),
-                responder
+                responder,
+                command.Title
             );
             try
             {
@@ -241,7 +242,7 @@ namespace PluginSdk.Commands
                     caller,
                     CommandReply
                         .Error(CommandMessages.Format(caller.Language, CommandMessage.CommandFailed, actual.Message))
-                        .WithAuthor(root.Title)
+                        .WithAuthor(command.Title)
                 );
             }
         }
@@ -341,14 +342,14 @@ namespace PluginSdk.Commands
             if (visible.Count == 0 && rootDefault != null)
             {
                 if (rootDefault.IsVisibleTo(caller.PromoteLevel))
-                    SendUsage(overview.Title, rootDefault, caller, responder);
+                    SendUsage(rootDefault, caller, responder);
                 else
                     Reply(
                         responder,
                         caller,
                         CommandReply
                             .Error(CommandMessages.Get(caller.Language, CommandMessage.NoPermission))
-                            .WithAuthor(overview.Title)
+                            .WithAuthor(rootDefault.Title)
                     );
                 return;
             }
@@ -398,8 +399,6 @@ namespace PluginSdk.Commands
                 return;
             }
 
-            // Read once and reused by both replies below.
-            string title = root.Title;
             if (
                 !root.TryResolve(path, out RegisteredCommand command, out _)
                 || !command.IsVisibleTo(caller.PromoteLevel)
@@ -411,16 +410,15 @@ namespace PluginSdk.Commands
                     CommandReply
                         .Error(CommandMessages.Format(caller.Language, CommandMessage.NoSuchCommand,
                             $"!{root.Prefix} {string.Join(" ", path)}"))
-                        .WithAuthor(title)
+                        .WithAuthor(root.Title)
                 );
                 return;
             }
 
-            SendUsage(title, command, caller, responder);
+            SendUsage(command, caller, responder);
         }
 
         private static void SendUsage(
-            string title,
             RegisteredCommand command,
             CommandCaller caller,
             ICommandResponder responder
@@ -431,10 +429,10 @@ namespace PluginSdk.Commands
             if (!string.IsNullOrEmpty(help))
                 lines.Add(help);
 
-            if (TryShowMissionHelp(caller, title, CommandMessages.Get(caller.Language, CommandMessage.CommandHelp), lines))
+            if (TryShowMissionHelp(caller, command.Title, CommandMessages.Get(caller.Language, CommandMessage.CommandHelp), lines))
                 return;
 
-            ReplyLines(responder, caller, title, lines);
+            ReplyLines(responder, caller, command.Title, lines);
         }
 
         private static bool TryShowMissionHelp(

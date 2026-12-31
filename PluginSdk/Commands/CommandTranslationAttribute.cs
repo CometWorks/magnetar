@@ -39,10 +39,21 @@ namespace PluginSdk.Commands
     {
         private readonly string description;
         private readonly string helpText;
+        private readonly string usage;
+        private readonly string argumentError;
         private readonly Dictionary<MyLanguagesEnum, CommandTranslationAttribute> translations;
 
-        internal CommandText(MemberInfo member, string description, string helpText, List<string> errors)
+        internal CommandText(
+            MemberInfo member,
+            string description,
+            string helpText,
+            List<string> errors,
+            string usage = null,
+            string argumentError = null
+        )
         {
+            this.usage = usage;
+            this.argumentError = argumentError;
             this.description = description;
             this.helpText = string.IsNullOrEmpty(helpText) ? description : helpText;
             foreach (var text in member.GetCustomAttributes<CommandTranslationAttribute>(false))
@@ -74,12 +85,12 @@ namespace PluginSdk.Commands
         internal string Usage(MyLanguagesEnum? language, string syntax, string bindError = null)
         {
             var text = Find(language);
-            string usage = text?.Usage ?? CommandMessages.Format(language, CommandMessage.Usage, syntax);
+            string usageLine = text?.Usage ?? usage ?? CommandMessages.Format(language, CommandMessage.Usage, syntax);
             if (bindError == null)
-                return usage;
+                return usageLine;
 
-            string error = text?.ArgumentError ?? bindError + CommandMessages.SentenceEnd(language);
-            return $"{error} {usage}";
+            string error = text?.ArgumentError ?? argumentError ?? bindError + CommandMessages.SentenceEnd(language);
+            return $"{error} {usageLine}";
         }
     }
 }

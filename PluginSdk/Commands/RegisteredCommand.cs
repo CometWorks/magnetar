@@ -26,6 +26,10 @@ namespace PluginSdk.Commands
 
         public string Prefix { get; }
 
+        /// <summary>Title of the module that registered the command, or the prefix
+        /// when it has none. Signs every reply to this command.</summary>
+        public string Title { get; }
+
         /// <summary>Command path relative to the root, e.g. <c>["grid","list"]</c>.</summary>
         public IReadOnlyList<string> Path { get; }
 
@@ -47,6 +51,7 @@ namespace PluginSdk.Commands
             string ownerId,
             object ownerKey,
             string prefix,
+            string title,
             IReadOnlyList<string> path,
             CommandText text,
             MyPromoteLevel minPromoteLevel,
@@ -57,6 +62,7 @@ namespace PluginSdk.Commands
             OwnerId = ownerId;
             OwnerKey = ownerKey ?? throw new ArgumentNullException(nameof(ownerKey));
             Prefix = prefix;
+            Title = title ?? prefix;
             Path = path;
             Text = text;
             MinPromoteLevel = minPromoteLevel;

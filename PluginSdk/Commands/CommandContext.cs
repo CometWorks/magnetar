@@ -14,12 +14,13 @@ namespace PluginSdk.Commands
     public sealed class CommandContext
     {
         private readonly ICommandResponder responder;
+        private readonly string defaultAuthor;
 
         /// <summary>Who issued the command.</summary>
         public CommandCaller Caller { get; }
 
-        /// <summary>The command root prefix that was matched (e.g. <c>"ess"</c>),
-        /// also used as the default reply author.</summary>
+        /// <summary>The command root prefix that was matched (e.g. <c>"ess"</c>).
+        /// Replies are signed with the module's title, not with this.</summary>
         public string Prefix { get; }
 
         /// <summary>The argument words after the command path, in order. Quoted
@@ -36,12 +37,24 @@ namespace PluginSdk.Commands
             string rawArgs,
             ICommandResponder responder
         )
+            : this(caller, prefix, args, rawArgs, responder, prefix) { }
+
+        // The dispatcher passes the title of the module that registered the command.
+        internal CommandContext(
+            in CommandCaller caller,
+            string prefix,
+            IReadOnlyList<string> args,
+            string rawArgs,
+            ICommandResponder responder,
+            string defaultAuthor
+        )
         {
             Caller = caller;
             Prefix = prefix;
             Args = args;
             RawArgs = rawArgs;
             this.responder = responder;
+            this.defaultAuthor = defaultAuthor;
         }
 
         /// <summary>Resolves reply text for this invocation. Use the result with Respond or any reply factory.</summary>
@@ -54,16 +67,16 @@ namespace PluginSdk.Commands
 
         /// <summary>Sends a plain reply to the caller.</summary>
         public void Respond(string text) =>
-            responder.Send(new CommandReply(text, font: MyFontEnum.White, author: Prefix), Caller);
+            responder.Send(new CommandReply(text, font: MyFontEnum.White, author: defaultAuthor), Caller);
 
         /// <summary>Sends a coloured reply to the caller.</summary>
         public void Respond(string text, Color color, string font = MyFontEnum.White) =>
-            responder.Send(new CommandReply(text, color, font, Prefix), Caller);
+            responder.Send(new CommandReply(text, color, font, defaultAuthor), Caller);
 
         /// <summary>Sends a fully specified reply.</summary>
         public void Respond(in CommandReply reply)
         {
-            CommandReply r = reply.Author is null ? reply.WithAuthor(Prefix) : reply;
+            CommandReply r = reply.Author is null ? reply.WithAuthor(defaultAuthor) : reply;
             responder.Send(r, Caller);
         }
     }

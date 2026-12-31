@@ -297,8 +297,16 @@ namespace PluginSdk.Commands
                         ownerId,
                         ownerKey,
                         prefix,
+                        rootAttr.Title,
                         path,
-                        new CommandText(method, cmdAttr.Description, cmdAttr.HelpText, errors),
+                        new CommandText(
+                            method,
+                            cmdAttr.Description,
+                            cmdAttr.HelpText,
+                            errors,
+                            cmdAttr.Usage,
+                            cmdAttr.ArgumentError
+                        ),
                         level,
                         moduleType,
                         method
