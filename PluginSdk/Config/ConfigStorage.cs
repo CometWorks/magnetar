@@ -173,13 +173,14 @@ namespace PluginSdk.Config
         /// its current value equals the default.
         /// </summary>
         public static string SaveJson<T>(T config)
-            where T : PluginConfig
+            where T : PluginConfig => SerializeEnvelope(config, typeof(T));
+
+        internal static string SerializeEnvelope(PluginConfig config, Type type)
         {
             if (config == null)
                 throw new ArgumentNullException(nameof(config));
 
-            var type = typeof(T);
-            var defaults = (T)Activator.CreateInstance(type);
+            var defaults = Activator.CreateInstance(type);
             var schema = ConfigSchema.Build(type);
 
             var schemaEl = JsonSerializer.SerializeToElement(schema, JsonOptions);

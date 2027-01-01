@@ -195,6 +195,91 @@ namespace PluginSdk.Tests
             );
         }
 
+        public sealed class CountedConfig : TestConfig
+        {
+            internal int Reads;
+
+            [IntOption(0, 100)]
+            public int Counted
+            {
+                get
+                {
+                    Reads++;
+                    return field;
+                }
+                set;
+            }
+
+            // Distinct live instances can compare equal.
+            public override bool Equals(object obj) => obj is CountedConfig;
+
+            public override int GetHashCode() => 0;
+        }
+
+        private sealed class AliasedPlugin
+        {
+            public CountedConfig Current { get; set; } =
+                ConfigStorage.LoadJson<CountedConfig>("{}");
+            public CountedConfig Alias => Current;
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        public void Observe_serializes_each_live_reference_once_per_pass(
+            bool exposeProperty,
+            bool changeReplacement
+        )
+        {
+            var type = typeof(CountedConfig);
+            WithCanonical(
+                new
+                {
+                    schemaVersion = 1,
+                    revision = "count",
+                    plugins = new[]
+                    {
+                        new
+                        {
+                            id = "ordinary",
+                            assemblySha256 = Hash(File.ReadAllBytes(type.Assembly.Location)),
+                            configType = type.FullName,
+                            configuration = JsonDocument
+                                .Parse(ConfigStorage.SaveJson(new CountedConfig()))
+                                .RootElement.Clone(),
+                        },
+                    },
+                },
+                () =>
+                {
+                    ManagedPluginConfiguration.ConfigureFromEnvironment();
+                    ManagedPluginConfiguration.BindOwner("ordinary", type.Assembly);
+                    var plugin = new AliasedPlugin();
+                    ManagedPluginConfiguration.Initialized(
+                        "ordinary",
+                        exposeProperty ? plugin : new object()
+                    );
+                    ManagedPluginConfiguration.CompleteInitialization();
+                    var loaded = plugin.Current;
+                    loaded.Reads = 0;
+                    Assert.True(ManagedPluginConfiguration.Observe());
+                    Assert.Equal(1, loaded.Reads);
+
+                    plugin.Current = new CountedConfig();
+                    Assert.True(ManagedPluginConfiguration.Observe());
+                    Assert.Equal(exposeProperty ? 1 : 0, plugin.Current.Reads);
+                    Assert.Equal(2, loaded.Reads);
+                    var changed = changeReplacement ? plugin.Current : loaded;
+                    changed.Nested.Numbers.Add(42);
+                    Assert.False(ManagedPluginConfiguration.Observe());
+                    changed.Nested.Numbers.Clear();
+                    Assert.False(ManagedPluginConfiguration.Observe());
+                    GC.KeepAlive(loaded);
+                }
+            );
+        }
+
         private sealed class OrdinaryPlugin
         {
             public TestConfig PluginConfig { get; } =
